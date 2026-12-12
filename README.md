@@ -37,6 +37,7 @@ walks through each part, using real systems as examples, and ends with a hands-o
 | 14 | [Human in the loop and governance](chapters/14-human-in-the-loop-and-governance.md) | Outline |
 | 15 | [Case study: a web admin console built by agents](chapters/15-case-study-admin-console.md) | Outline |
 | 16 | [Practice project: ai-orchestration, an agent dashboard you build yourself](chapters/16-practice-project-ai-orchestration.md) | Outline |
+| 17 | [Comparing agent ecosystems: Claude, OpenAI, GitHub Copilot, Google](chapters/17-ecosystem-comparison.md) | Draft |
 | A | [Glossary (English / Vietnamese)](chapters/appendix-a-glossary.md) | Draft |
 | B | [Sources](chapters/appendix-b-sources.md) | Draft |
 
