@@ -2,6 +2,11 @@
 
 **Status:** Draft · **Goal:** the reader sees which ecosystem has which building block, and what is unique to each.
 
+> **In the car.** Anthropic is one manufacturer among several. OpenAI, GitHub (Copilot) and Google also build engines,
+> chassis and finished cars, with different names for the same parts. A multi-brand dealer (an independent agent
+> platform, [Chapter 18](18-agent-platform-architecture.md)) needs to know which parts are interchangeable (MCP,
+> AGENTS.md, OpenTelemetry) and which are not.
+
 > Snapshot of 2026-12-12. This market changes monthly: in 2026 Google replaced Gemini CLI with Antigravity CLI (`agy`)
 > and is winding down Jules, and OpenAI is shutting down Agent Builder (AgentKit) in favour of the Agents SDK. Check each
 > row against the sources before relying on it. Bracketed codes point to the sources list. "Not found" means it was not

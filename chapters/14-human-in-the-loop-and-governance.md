@@ -38,7 +38,7 @@ Agent definitions, skills, hooks, prompts, MCP configs and policies are code:
 - give them owners.
 
 Managed Agents store agents as versioned objects; sessions pin a version. In your own platform, store the agent spec's
-version or commit hash on every job ([`code/garage`](../code/garage/) keeps specs as files for that reason).
+version or commit hash on every job ([`code/garage`](https://github.com/phamtuanchip/agent_book/tree/main/code/garage) keeps specs as files for that reason).
 
 ## A one-page team policy (template)
 

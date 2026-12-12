@@ -18,7 +18,7 @@
 
 ## Unit tests without a model
 
-Replace the model client with a fake that returns scripted responses. Every test in [`code/tests`](../code/tests/)
+Replace the model client with a fake that returns scripted responses. Every test in [`code/tests`](https://github.com/phamtuanchip/agent_book/tree/main/code/tests)
 works this way:
 
 - the manual loop gets a fake client that first asks for a tool, then answers

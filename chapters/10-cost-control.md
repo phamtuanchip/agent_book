@@ -66,7 +66,7 @@ The win came from **reading less**, not from a cheaper model. Measure quality al
 
 A platform needs budgets at three levels:
 
-| Level | Mechanism | In [`code/garage`](../code/garage/) |
+| Level | Mechanism | In [`code/garage`](https://github.com/phamtuanchip/agent_book/tree/main/code/garage) |
 |---|---|---|
 | Per run | `max_budget_usd`, `max_turns` from the agent spec | `AgentSpec.max_budget_usd` → SDK options |
 | Per tenant | Refuse new jobs whose worst case would exceed what is left | `Dispatcher.submit` raises `BudgetExceeded` |

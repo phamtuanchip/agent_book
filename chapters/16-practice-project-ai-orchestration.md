@@ -2,6 +2,11 @@
 
 **Status:** Outline · **Goal:** learn how Claude agents really work by building the instrument panel that watches them.
 
+> **In the car.** The fastest way to understand a car is to build its instrument panel: you have to learn what every
+> sensor reports, when the engine idles, where the fuel goes. Here you build the panel (and later a small dispatch
+> desk) for your own Claude agents. Lab 1 starts from [`code/hooks/observe.py`](../code/hooks/observe.py); Lab 11 is
+> the platform of [Chapter 19](19-build-a-minimal-platform.md).
+
 ## Why this project
 Reading the docs explains agents; building a monitor for them shows how they behave: when a session waits for you,
 how subagents start and stop, where the tokens go, what hooks and transcripts contain, and how fragile delegated work
