@@ -76,3 +76,30 @@ class ManualLoopTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+import mini_eval  # noqa: E402  (stdlib only)
+
+
+class MiniEvalTest(unittest.TestCase):
+    cases = [
+        mini_eval.Case("files", "Which chapters exist?", ["01-the-agent-loop.md"], ["99-"]),
+        mini_eval.Case("hooks", "Which hook can block a tool?", ["PreToolUse"], []),
+    ]
+
+    def test_pass_rate_and_cost(self):
+        answers = {"Which chapters exist?": "01-the-agent-loop.md and 02-harnesses.md",
+                   "Which hook can block a tool?": "PostToolUse"}  # wrong on purpose
+        report = mini_eval.run_eval(self.cases, lambda t: (answers[t], 0.02), trials=2)
+        self.assertEqual(report["pass_rate"], 0.5)
+        self.assertAlmostEqual(report["cost_per_case_usd"], 0.02)
+
+    def test_crash_is_a_failed_case(self):
+        def broken(task):
+            raise RuntimeError("rate limited")
+        report = mini_eval.run_eval(self.cases[:1], broken)
+        self.assertEqual(report["pass_rate"], 0.0)
+        self.assertIn("rate limited", report["rows"][0]["answer"])
+
+    def test_forbidden_text_fails(self):
+        self.assertFalse(mini_eval.grade(self.cases[0], "01-the-agent-loop.md, 99-made-up.md"))
