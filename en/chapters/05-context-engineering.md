@@ -73,7 +73,7 @@ When summarizing this conversation, always preserve:
 
 ## A good CLAUDE.md
 
-This book's own [CLAUDE.md](../CLAUDE.md) is a fair model: short, imperative, specific to the repo.
+This book's own [CLAUDE.md](../../CLAUDE.md) is a fair model: short, imperative, specific to the repo.
 
 - **Short**: under a page. Every line is paid for on every turn.
 - **Specific**: "run `pytest -q` before committing", not "write good code".

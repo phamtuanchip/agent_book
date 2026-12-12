@@ -1,106 +1,109 @@
-# 11. Reliability and recovery
+# 11. Độ tin cậy và phục hồi
 
-**Status:** Draft · **Goal:** agent work survives stalls, crashes and bad turns.
+**Trạng thái:** Nháp · **Mục tiêu:** công việc của agent sống sót qua treo, sập và những lượt chạy tệ.
 
-> **In the car.** Cars break down. A professional fleet plans for it: regular maintenance, a spare tyre, roadside
-> assistance, a driver who calls in at every stop, and deliveries handed over as they are made rather than all at the
-> end of the day. If the van breaks down at four in the afternoon, the morning's deliveries are already safe.
+> **Trong chiếc xe.** Xe thì có lúc hỏng. Một đội xe chuyên nghiệp lên kế hoạch cho chuyện đó: bảo dưỡng định kỳ, lốp
+> dự phòng, cứu hộ, tài xế gọi về ở mỗi điểm dừng, và hàng được giao ngay khi tới nơi thay vì dồn hết đến cuối ngày.
+> Nếu xe tải hỏng lúc bốn giờ chiều, các đơn buổi sáng đã an toàn.
 
-## What goes wrong
+## Những gì có thể hỏng
 
-| Failure | Example | Typical cause |
+| Sự cố | Ví dụ | Nguyên nhân thường gặp |
 |---|---|---|
-| Stall | The agent stops producing events | Waiting for an approval nobody sees; a hung command; a lost connection |
-| Crash | The process or container dies | Out of memory, node restart, deploy |
-| Loop | The agent repeats the same failing step | Bad brief, a tool error it cannot read |
-| Limit hit | `error_max_turns`, `error_max_budget_usd` | Task bigger than the budget |
-| API errors | Rate limits (429), overload, timeouts | Load, wide fan-outs |
-| Wrong result | Tests pass but the behaviour is wrong | Weak acceptance checks |
-| Lost work | Done, but never saved | Saving only at the end |
+| Treo | Agent ngừng phát sự kiện | Chờ một lần duyệt không ai thấy; lệnh bị treo; mất kết nối |
+| Sập | Tiến trình hoặc container chết | Hết bộ nhớ, node khởi động lại, deploy |
+| Vòng lặp | Agent lặp lại cùng một bước thất bại | Bản giao việc tệ, lỗi công cụ mà nó không đọc hiểu được |
+| Chạm giới hạn | `error_max_turns`, `error_max_budget_usd` | Việc lớn hơn ngân sách |
+| Lỗi API | Rate limit (429), quá tải, timeout | Tải cao, tỏa ra quá rộng |
+| Kết quả sai | Test qua nhưng hành vi sai | Kiểm tra nghiệm thu yếu |
+| Mất việc | Làm xong, nhưng không bao giờ được lưu | Chỉ lưu ở cuối |
 
-## Save early, save often
+## Lưu sớm, lưu thường xuyên
 
-A real failure: a delegated remote agent passed its tests, never pushed, stalled, and the whole result was lost when
-its sandbox was reclaimed. The restart ran with mandatory small pushes and finished.
+Một sự cố thật: một agent từ xa được giao việc đã chạy qua test, chưa push, bị treo, và toàn bộ kết quả mất khi sandbox
+của nó bị thu hồi. Lần chạy lại bắt buộc push từng bước nhỏ và đã hoàn thành.
 
-Rules:
+Quy tắc:
 
-- Delegated agents **commit and push in small steps**, or upload artifacts as they go.
-- Git (or object storage) is the source of truth, not the agent's memory or its sandbox disk.
-- Put the rule in the brief **and** check it from outside (a monitor that alerts on "running, no new commits").
+- Agent được giao việc **commit và push theo từng bước nhỏ**, hoặc tải artifact lên dần trong lúc làm.
+- Git (hoặc object storage) là nguồn sự thật, không phải trí nhớ của agent hay đĩa sandbox của nó.
+- Ghi luật vào bản giao việc **và** kiểm tra từ bên ngoài (màn hình theo dõi cảnh báo khi "đang chạy, không có commit
+  mới").
 
-## Sessions and resumption
+## Session và tiếp tục
 
-The Agent SDK keeps a session transcript and lets you **resume** by `session_id` or **fork** a session
-([sessions](https://code.claude.com/docs/en/agent-sdk/sessions)). By default transcripts live on the local disk of the
-process; they do not survive a container restart. To resume on another host, configure a **`SessionStore`** adapter
-that mirrors transcripts to your own backend ([session storage](https://code.claude.com/docs/en/agent-sdk/session-storage)).
-Working files and memory files need their own storage (a volume, an object-store sync).
+Agent SDK giữ bản ghi của session và cho phép **tiếp tục** (resume) theo `session_id` hoặc **rẽ nhánh** (fork) một
+session ([sessions](https://code.claude.com/docs/en/agent-sdk/sessions)). Mặc định bản ghi nằm trên đĩa cục bộ của
+tiến trình; chúng không sống sót qua việc khởi động lại container. Để tiếp tục trên máy khác, hãy cấu hình một bộ chuyển
+đổi **`SessionStore`** sao chép bản ghi về backend của riêng bạn
+([session storage](https://code.claude.com/docs/en/agent-sdk/session-storage)). File làm việc và file memory cần chỗ
+lưu riêng (volume, đồng bộ object store).
 
 ```python
-options = ClaudeAgentOptions(resume=session_id, session_store=my_store)   # continue on any host
+options = ClaudeAgentOptions(resume=session_id, session_store=my_store)   # chạy tiếp trên máy bất kỳ
 ```
 
-Watch for `mirror_error` system messages: when a batch cannot be written to the store, the SDK drops it and continues.
+Hãy để ý các system message `mirror_error`: khi không ghi được một lô vào kho, SDK bỏ lô đó và chạy tiếp.
 
-When a run ends on a limit (`error_max_turns`), the result still carries `session_id`: resume with a higher limit
-instead of starting again.
+Khi một lần chạy kết thúc vì chạm giới hạn (`error_max_turns`), kết quả vẫn mang `session_id`: hãy tiếp tục với giới
+hạn cao hơn thay vì bắt đầu lại.
 
-## Timeouts, retries and idempotency
+## Timeout, thử lại và tính lũy đẳng
 
-- The Anthropic SDKs already retry transient API errors (default 2 retries); do not wrap them in your own retry loop.
-- A whole agent **job** is a different matter: retry it only if it is **idempotent** (running it twice does no harm),
-  or if it resumes from its own saved progress.
-- The SDK has no top-level session timeout: bound runs with `max_turns` and a wall-clock timeout in your dispatcher
-  ([hosting: known limitations](https://code.claude.com/docs/en/agent-sdk/hosting)).
-- Retries: bounded count, exponential backoff with jitter, and a dead-letter state you look at.
+- SDK của Anthropic đã tự thử lại các lỗi API tạm thời (mặc định 2 lần); đừng bọc thêm vòng thử lại của riêng bạn.
+- Cả một **job** agent lại là chuyện khác: chỉ thử lại nếu nó **lũy đẳng** (idempotent: chạy hai lần không gây hại),
+  hoặc nếu nó tiếp tục từ tiến độ đã lưu của chính nó.
+- SDK không có timeout cấp session: hãy giới hạn lần chạy bằng `max_turns` và timeout theo đồng hồ trong bộ điều phối
+  của bạn ([hosting: known limitations](https://code.claude.com/docs/en/agent-sdk/hosting)).
+- Thử lại: số lần có giới hạn, chờ tăng dần theo hàm mũ có nhiễu ngẫu nhiên, và một trạng thái "dead-letter" mà bạn có
+  xem.
 
-In [`code/garage/dispatcher.py`](../code/garage/dispatcher.py) a crashing runner marks the job `failed` and records the
-error; the dispatcher itself keeps going. That is the minimum. Add automatic retry only for agents you have marked
-idempotent.
+Trong [`code/garage/dispatcher.py`](../code/garage/dispatcher.py), runner bị sập sẽ đánh dấu job `failed` và ghi lại
+lỗi; bản thân bộ điều phối vẫn chạy tiếp. Đó là mức tối thiểu. Chỉ thêm thử lại tự động cho các agent bạn đã đánh dấu
+là lũy đẳng.
 
-## Stuck-agent detection
+## Phát hiện agent bị kẹt
 
-A monitor (Chapter 9) can see a stall that the agent itself cannot:
+Màn hình theo dõi (chương 9) thấy được sự cố treo mà chính agent không thấy:
 
-- **Running, no events for N minutes** → probably hung.
-- **Running, no commits or artifacts for N minutes** on a coding job → probably looping.
-- **Waiting for input** → a human must look.
+- **Đang chạy, không có sự kiện trong N phút** → có lẽ bị treo.
+- **Đang chạy, không có commit hay artifact trong N phút** với job viết code → có lẽ đang lặp.
+- **Đang chờ đầu vào** → cần một người xem.
 
-Response: stop it, read the transcript, restart **with a better brief**, not with the same one.
+Cách xử lý: dừng nó, đọc bản ghi, khởi động lại **với bản giao việc tốt hơn**, không phải với bản cũ.
 
-## Checkpoints and rewind
+## Checkpoint và tua lại
 
-Claude Code can rewind file changes to an earlier checkpoint; the SDK has `enable_file_checkpointing`. Git branches do
-the same for anything committed. Prefer git: it is shared, reviewed and survives the machine.
+Claude Code có thể tua thay đổi file về một checkpoint trước đó; SDK có `enable_file_checkpointing`. Nhánh git làm điều
+tương tự cho mọi thứ đã commit. Hãy ưu tiên git: nó được chia sẻ, được review và sống sót khi máy hỏng.
 
-## Model and SDK changes
+## Thay đổi model và SDK
 
-- Models are retired on a published schedule; pin model IDs in agent specs and plan migrations
+- Model được ngừng hỗ trợ theo lịch công bố; hãy ghim ID model trong đặc tả agent và lên kế hoạch chuyển đổi
   ([models overview](https://platform.claude.com/docs/en/about-claude/models/overview)).
-- The Agent SDK bundles a Claude Code binary pinned to the SDK version: take patch releases, read the changelog before
-  minor ones ([hosting](https://code.claude.com/docs/en/agent-sdk/hosting)).
-- Re-run your evals (Chapter 12) before switching either. In the car: a new model year needs a new inspection.
+- Agent SDK đóng gói kèm một binary Claude Code ghim theo phiên bản SDK: nhận bản vá, đọc changelog trước khi lên bản
+  minor ([hosting](https://code.claude.com/docs/en/agent-sdk/hosting)).
+- Chạy lại evals (chương 12) trước khi đổi bất kỳ cái nào. Trong chiếc xe: đời xe mới cần đăng kiểm mới.
 
-## Checklist for long-running delegated work
+## Checklist cho việc giao đi chạy lâu
 
 ```text
-[ ] The brief says: commit and push (or upload) after each finished step
-[ ] max_turns and max_budget_usd are set; a wall-clock timeout exists in the dispatcher
-[ ] The session transcript is mirrored to durable storage (SessionStore)
-[ ] The working directory is on a volume, or the work is pushed before the container ends
-[ ] A monitor alerts on: needs input, no events for N min, no commits for N min
-[ ] On a limit hit, the job can resume from its session_id
-[ ] The job is idempotent, or it is not retried automatically
-[ ] The final report lists what was saved and where
+[ ] Bản giao việc ghi: commit và push (hoặc tải lên) sau mỗi bước hoàn thành
+[ ] Đã đặt max_turns và max_budget_usd; bộ điều phối có timeout theo đồng hồ
+[ ] Bản ghi session được sao chép ra kho bền vững (SessionStore)
+[ ] Thư mục làm việc nằm trên volume, hoặc việc được push trước khi container kết thúc
+[ ] Màn hình theo dõi cảnh báo: cần đầu vào, không có sự kiện trong N phút, không có commit trong N phút
+[ ] Khi chạm giới hạn, job tiếp tục được từ session_id của nó
+[ ] Job lũy đẳng, hoặc không được tự động thử lại
+[ ] Báo cáo cuối liệt kê những gì đã lưu và lưu ở đâu
 ```
 
-## Pitfalls
+## Lỗi thường gặp
 
-- **Trusting the sandbox disk.**
-- **Retrying a non-idempotent job** (it sends the e-mail twice).
-- **Restarting with the same brief** that caused the loop.
-- **Unpinned models** that change under a working agent.
+- **Tin vào đĩa sandbox.**
+- **Thử lại một job không lũy đẳng** (nó gửi e-mail hai lần).
+- **Khởi động lại với chính bản giao việc** đã gây ra vòng lặp.
+- **Không ghim model**, để nó thay đổi dưới chân một agent đang chạy tốt.
 
-## To write
-- A `SessionStore` example backed by SQLite or an object store, with the conformance tests from the docs.
+## Cần viết
+- Một ví dụ `SessionStore` dùng SQLite hoặc object store, kèm các test tương thích từ tài liệu.

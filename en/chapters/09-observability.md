@@ -15,6 +15,20 @@ monitor of their own.
 | **Events and traces** | What happened, in what order, which agent did it? | Hooks, OpenTelemetry events and traces, transcripts | Dashcam and trip log |
 | **Metrics** | How much, how often, how long? | OpenTelemetry metrics, `ResultMessage.total_cost_usd`, analytics APIs | Fuel gauge, odometer |
 
+## Is OpenTelemetry the dashboard, or the orchestrator?
+
+Neither. Three things are often confused:
+
+| Thing | Role | In the car |
+|---|---|---|
+| **OpenTelemetry (OTel)** | An **open standard** for emitting and shipping metrics, events and traces from a program to any backend. No screen, no decisions | The **OBD-II port and signal wiring**: every car exports data in one format, any reader plugs in |
+| **Dashboard** (Grafana, Datadog, the monitor in Chapter 16) | **Shows** what OTel and hooks send; read-only | The **instrument panel** and the fleet map |
+| **AI orchestrator** (the dispatcher of Chapters 4, 18, 19) | **Decides**: assigns, runs, stops, retries jobs, enforces budgets | The **fleet dispatcher** |
+
+A good platform uses all three, kept apart: the dispatcher runs agents; agents and dispatcher emit signals through OTel
+(and hooks); the dashboard reads them. Because OTel is a standard, changing the agent vendor or the dashboard tool
+needs no rewiring.
+
 ## What Anthropic offers (from the docs, 2026-12-12)
 
 | Option | Live per-session state | Per-subagent state | Tokens/cost |

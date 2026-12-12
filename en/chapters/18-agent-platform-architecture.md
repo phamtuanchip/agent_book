@@ -67,16 +67,30 @@ Independence does not mean using no vendor. It means you can change your mind.
                  model provider API (the manufacturer's engine)
 ```
 
-### Detailed design
+### High-level architecture (layered view)
 
-The same platform with its trust boundaries, the modules of [`code/garage`](https://github.com/phamtuanchip/agent_book/tree/main/code/garage)
-and the nine steps of one job (described in "Request flow" below):
+![High-level architecture: channels, platform, agent runtime, providers](../../assets/agent-architecture-en.png)
+
+Four layers, dependencies pointing down only: **channels** → **platform** (what you build) → **agent runtime**
+(runners + harness) → **providers**. Each boundary is a named interface: HTTPS/SSE on top, the `Runner` interface in
+the middle, Messages API · MCP · OpenTelemetry at the bottom. The platform layer never names a vendor; only runners do.
+
+### Detailed design (component and deployment view)
 
 ![Detailed design of an independent agent platform](../../assets/platform-detail-en.png)
 
-Four trust boundaries: the **edge** (identity proxy and gateway), the **platform core** (no model calls, no
-untrusted code), the **worker host** with a **sandbox per job** (runs untrusted work, holds no secrets), and
-**egress** (every outbound call goes through a proxy that adds credentials and enforces allowlists).
+The detailed design groups components by **trust zone**, which is also the deployment boundary:
+
+| Zone | Contains | Rule |
+|---|---|---|
+| **Edge** | Identity provider, API gateway, web UI, notification service | Public, stateless; every request gets its tenant here |
+| **Control plane** | Catalogue, policy engine, dispatcher, budgets, admin, eval service | No model calls, no untrusted code; scales horizontally |
+| **Worker tier** | Worker process; a **sandbox per job** with runner, harness, hooks, local tools, workspace | Runs untrusted work; holds no secrets; talks to the control plane only via queue and ledger |
+| **Egress** | Egress + credential proxy, secrets vault, MCP tool gateway | The only way out; host allowlist; injects credentials |
+| **Data tier** | Queue, ledger, session store, artifact store, config store, telemetry backend | Source of truth; backed up; partitioned by tenant |
+
+Yellow labels in the diagram are the matching modules in [`code/garage`](https://github.com/phamtuanchip/agent_book/tree/main/code/garage).
+The diagram source is `assets/platform-detail.html` (one file, two languages).
 
 ## The contracts that keep you independent
 
@@ -170,6 +184,8 @@ Every tenant must be isolated from every other on each layer:
 | Data | Retention and region per tenant; what each runner keeps where |
 
 ## Request flow: one job end to end
+
+This section describes behaviour over time; the two diagrams above describe structure.
 
 1. A user calls `POST /jobs {agent: "fixer", input: …}`; the gateway authenticates and attaches the tenant.
 2. The dispatcher loads the `fixer` spec (version recorded), checks that the tenant may use it, checks quota and

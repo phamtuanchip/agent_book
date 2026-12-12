@@ -1,105 +1,108 @@
-# 2. Harnesses: four ways to run the loop
+# 2. Harness: bốn cách chạy vòng lặp
 
-**Status:** Draft · **Goal:** the reader picks the right harness for a project, and runs a first Agent SDK agent.
+**Trạng thái:** Nháp · **Mục tiêu:** người đọc chọn được harness phù hợp cho một dự án, và chạy được agent đầu tiên
+bằng Agent SDK.
 
-> **In the car.** The model is the driver; the **harness** is the engine, gearbox, brakes and controls that turn the
-> driver's decisions into motion. The manufacturer (Anthropic) sells this at four levels of completeness: an engine on
-> its own, an engine with a gearbox, a complete rolling chassis you put your own body on, and a leasing service where
-> they own and run the car for you. Claude Code is their finished car.
+> **Trong chiếc xe.** Model là tài xế; **harness** là động cơ, hộp số, phanh và bộ điều khiển biến quyết định của tài
+> xế thành chuyển động. Hãng sản xuất (Anthropic) bán thứ này ở bốn mức độ hoàn thiện: riêng động cơ, động cơ kèm hộp
+> số, khung gầm hoàn chỉnh chạy được để bạn lắp thân xe của mình lên, và dịch vụ cho thuê trong đó hãng sở hữu và vận
+> hành xe giúp bạn. Claude Code là chiếc xe hoàn chỉnh của chính hãng.
 
-## What a harness does
+## Harness làm gì
 
-A **harness** (Vietnamese: *khung chạy agent*) is the program wrapped around the model. It:
+**Harness** (khung chạy agent) là chương trình bao quanh model. Nó:
 
-- builds the context and sends it to the model;
-- executes the tools the model asks for, after permission checks;
-- manages the context when it gets long (caching, compaction);
-- spawns subagents, fires hooks, saves and resumes sessions;
-- enforces limits: turns, budget, time.
+- dựng ngữ cảnh và gửi cho model;
+- chạy các công cụ mà model yêu cầu, sau khi kiểm tra quyền;
+- quản lý ngữ cảnh khi nó dài ra (cache, nén);
+- tạo subagent, kích hoạt hook, lưu và tiếp tục session;
+- áp đặt giới hạn: số lượt, ngân sách, thời gian.
 
-Claude Code is a harness with a terminal interface. The loop you wrote in Chapter 1 is a tiny harness.
+Claude Code là một harness có giao diện terminal. Vòng lặp bạn viết ở chương 1 là một harness tí hon.
 
-## The four options
+## Bốn lựa chọn
 
-| # | Option | You write | Who hosts | In the car | Use when |
+| # | Lựa chọn | Bạn viết | Ai chạy (host) | Trong chiếc xe | Dùng khi |
 |---|---|---|---|---|---|
-| 1 | **Messages API**, manual loop (`anthropic` SDK) | The loop and every tool | You | Engine only | Full control: custom approval, logging or conditional execution |
-| 2 | **Tool Runner** (`client.beta.messages.tool_runner`, beta) | Only the tool functions | You | Engine + gearbox | Your own tools, without writing the loop |
-| 3 | **Claude Agent SDK** (`claude-agent-sdk` / `@anthropic-ai/claude-agent-sdk`) | A prompt + options | You | Rolling chassis | Claude Code's full harness inside your own program or service |
-| 4 | **Managed Agents** (beta, REST + SDKs) | An agent config + your tool results | Anthropic (loop + sandbox) | Leasing with chauffeur | Nothing to host; stored, versioned agents; long-running sessions; schedules |
+| 1 | **Messages API**, vòng lặp tự viết (SDK `anthropic`) | Vòng lặp và mọi công cụ | Bạn | Riêng động cơ | Toàn quyền kiểm soát: duyệt tùy biến, ghi log hay chạy có điều kiện |
+| 2 | **Tool Runner** (`client.beta.messages.tool_runner`, beta) | Chỉ các hàm công cụ | Bạn | Động cơ + hộp số | Công cụ của riêng bạn, không cần viết vòng lặp |
+| 3 | **Claude Agent SDK** (`claude-agent-sdk` / `@anthropic-ai/claude-agent-sdk`) | Một prompt + các tùy chọn | Bạn | Khung gầm chạy được | Toàn bộ harness của Claude Code bên trong chương trình hoặc dịch vụ của bạn |
+| 4 | **Managed Agents** (beta, REST + SDK) | Cấu hình agent + kết quả công cụ của bạn | Anthropic (vòng lặp + sandbox) | Thuê xe kèm tài xế | Không phải host gì; agent được lưu và có phiên bản; session chạy lâu; chạy theo lịch |
 
-Sources: [Agent SDK overview](https://code.claude.com/docs/en/agent-sdk/overview),
+Nguồn: [Agent SDK overview](https://code.claude.com/docs/en/agent-sdk/overview),
 [Managed Agents overview](https://platform.claude.com/docs/en/managed-agents/overview),
 [tool use overview](https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview).
 
-**The Tool Runner is not the Agent SDK.** The Tool Runner is a thin helper in the normal API SDK: it loops over tools
-*you* define and has no built-in tools, no filesystem and no sandbox. The Agent SDK is Claude Code as a library, with
-built-in tools, permissions, sessions, hooks, subagents and MCP. Both are *harness only*: you host them.
+**Tool Runner không phải là Agent SDK.** Tool Runner là một tiện ích mỏng trong SDK API thông thường: nó lặp qua các
+công cụ do *bạn* định nghĩa và không có công cụ dựng sẵn, không có hệ thống file, không có sandbox. Agent SDK là Claude
+Code dưới dạng thư viện, có công cụ dựng sẵn, quyền, session, hook, subagent và MCP. Cả hai đều *chỉ là harness*: bạn
+tự host chúng.
 
-## A decision tree
+## Cây quyết định
 
 ```text
-Do you want to run any servers or containers for the agent?
-├─ No  → Managed Agents (beta). Check data-retention needs first: it is stateful and,
-│        as of this writing, not eligible for Zero Data Retention or HIPAA coverage.
-└─ Yes → Does the agent need files, a shell, code search or the web?
-         ├─ Yes → Claude Agent SDK
-         └─ No  → Do you need to step in between turns (approval, custom logging, branching)?
-                  ├─ Yes → Messages API manual loop
-                  └─ No  → Tool Runner
+Bạn có muốn tự chạy server hay container cho agent không?
+├─ Không → Managed Agents (beta). Kiểm tra yêu cầu lưu giữ dữ liệu trước: nó có trạng thái và,
+│          tại thời điểm viết, không đủ điều kiện Zero Data Retention hay HIPAA.
+└─ Có    → Agent có cần file, shell, tìm kiếm code hay web không?
+           ├─ Có    → Claude Agent SDK
+           └─ Không → Bạn có cần can thiệp giữa các lượt (duyệt, ghi log riêng, rẽ nhánh) không?
+                      ├─ Có    → Vòng lặp tự viết với Messages API
+                      └─ Không → Tool Runner
 ```
 
-For an **agent platform** (Chapters 18-19) the usual answer is the Agent SDK for the workshop bays, with your own
-dispatcher, policy and ledger around it, and Managed Agents as a second "bay type" when you do not want to host
-sandboxes.
+Với một **nền tảng agent** (chương 18-19), câu trả lời thường gặp là: Agent SDK cho các khoang xưởng, bao quanh bởi bộ
+điều phối, chính sách và sổ cái của riêng bạn, và Managed Agents như một "loại khoang" thứ hai khi bạn không muốn tự
+host sandbox.
 
-## The Claude Agent SDK
+## Claude Agent SDK
 
-From the official overview: the Agent SDK gives you "the same tools, agent loop, and context management that power
-Claude Code, programmable in Python and TypeScript". It runs the Claude Code binary as a subprocess that owns a shell,
-a working directory and session files ([hosting](https://code.claude.com/docs/en/agent-sdk/hosting)).
+Theo trang tổng quan chính thức, Agent SDK cho bạn "the same tools, agent loop, and context management that power
+Claude Code, programmable in Python and TypeScript" (cùng công cụ, vòng lặp agent và quản lý ngữ cảnh như Claude Code,
+lập trình được bằng Python và TypeScript). Nó chạy binary Claude Code như một tiến trình con, sở hữu một shell, một
+thư mục làm việc và các file session ([hosting](https://code.claude.com/docs/en/agent-sdk/hosting)).
 
-What it brings ([overview](https://code.claude.com/docs/en/agent-sdk/overview),
+Những gì nó mang lại ([overview](https://code.claude.com/docs/en/agent-sdk/overview),
 [agent loop](https://code.claude.com/docs/en/agent-sdk/agent-loop)):
 
-| Capability | What it is |
+| Khả năng | Là gì |
 |---|---|
-| Built-in tools | `Read`, `Edit`, `Write`, `Glob`, `Grep`, `Bash`, `WebSearch`, `WebFetch`, `ToolSearch`, `Agent`, `Skill`, `AskUserQuestion`, task tools |
-| Permissions | `allowed_tools`, `disallowed_tools`, `permission_mode`, a `can_use_tool` callback |
-| Limits | `max_turns`, `max_budget_usd` (covers subagent spend), `effort` |
-| Hooks | Python/TypeScript callbacks on `PreToolUse`, `PostToolUse`, `Stop`, `SubagentStart`/`SubagentStop`, `PreCompact` and more |
-| Subagents | `agents={...}` with `AgentDefinition` |
-| MCP | External MCP servers, or in-process tools with `@tool` + `create_sdk_mcp_server` |
-| Sessions | Resume or fork by `session_id`; a `SessionStore` adapter to keep transcripts off the local disk |
+| Công cụ dựng sẵn | `Read`, `Edit`, `Write`, `Glob`, `Grep`, `Bash`, `WebSearch`, `WebFetch`, `ToolSearch`, `Agent`, `Skill`, `AskUserQuestion`, các công cụ task |
+| Quyền | `allowed_tools`, `disallowed_tools`, `permission_mode`, callback `can_use_tool` |
+| Giới hạn | `max_turns`, `max_budget_usd` (tính cả chi tiêu của subagent), `effort` |
+| Hook | Callback Python/TypeScript cho `PreToolUse`, `PostToolUse`, `Stop`, `SubagentStart`/`SubagentStop`, `PreCompact` và nhiều sự kiện khác |
+| Subagent | `agents={...}` với `AgentDefinition` |
+| MCP | MCP server bên ngoài, hoặc công cụ chạy trong tiến trình với `@tool` + `create_sdk_mcp_server` |
+| Session | Tiếp tục hoặc rẽ nhánh theo `session_id`; bộ chuyển đổi `SessionStore` để không giữ bản ghi trên đĩa cục bộ |
 
-### The message stream
+### Dòng message
 
-`query(prompt=..., options=...)` yields messages as the loop runs:
+`query(prompt=..., options=...)` lần lượt trả ra các message khi vòng lặp chạy:
 
-- `SystemMessage` with subtype `init` (session metadata), `compact_boundary` after compaction, and others;
-- `AssistantMessage`, one per content block (text or a tool call);
-- `UserMessage`, carrying tool results back to the model;
-- `ResultMessage` at the end, with `subtype` (`success`, `error_max_turns`, `error_max_budget_usd`,
-  `error_during_execution`, …), `result`, `total_cost_usd`, `usage`, `num_turns` and `session_id`.
+- `SystemMessage` với subtype `init` (thông tin session), `compact_boundary` sau khi nén, và các loại khác;
+- `AssistantMessage`, mỗi khối nội dung một message (văn bản hoặc tool call);
+- `UserMessage`, mang kết quả công cụ về cho model;
+- `ResultMessage` ở cuối, với `subtype` (`success`, `error_max_turns`, `error_max_budget_usd`,
+  `error_during_execution`, …), `result`, `total_cost_usd`, `usage`, `num_turns` và `session_id`.
 
-A single-shot `query()` **raises after yielding an error result**, so wrap the loop in `try` if your program must
-continue.
+Một lần gọi `query()` đơn **ném ngoại lệ sau khi trả ra một kết quả lỗi**, nên hãy bọc vòng lặp trong `try` nếu chương
+trình của bạn phải chạy tiếp.
 
-### A first agent
+### Agent đầu tiên
 
-[`code/examples/sdk_first_agent.py`](../code/examples/sdk_first_agent.py), read-only, with limits:
+[`code/examples/sdk_first_agent.py`](../code/examples/sdk_first_agent.py), chỉ đọc, có giới hạn:
 
 ```python
 from claude_agent_sdk import (AssistantMessage, ClaudeAgentOptions, ResultMessage,
                               TextBlock, ToolUseBlock, query)
 
 options = ClaudeAgentOptions(
-    tools=["Read", "Glob", "Grep"],          # availability: the only built-ins the model sees
-    allowed_tools=["Read", "Glob", "Grep"],  # permission: run them without asking
-    permission_mode="dontAsk",               # anything else that would prompt is denied
-    max_turns=15,                            # speed limiter
-    max_budget_usd=0.50,                     # fuel cap for the whole trip
-    effort="low",                            # a reading job needs little reasoning
+    tools=["Read", "Glob", "Grep"],          # mức "có sẵn": các công cụ dựng sẵn duy nhất model thấy
+    allowed_tools=["Read", "Glob", "Grep"],  # mức "quyền": chạy mà không cần hỏi
+    permission_mode="dontAsk",               # mọi thứ khác cần hỏi đều bị từ chối
+    max_turns=15,                            # bộ giới hạn tốc độ
+    max_budget_usd=0.50,                     # trần tiền xăng cho cả chuyến
+    effort="low",                            # việc đọc không cần suy luận nhiều
 )
 
 async for message in query(prompt="Summarize what this repository is about", options=options):
@@ -111,42 +114,41 @@ async for message in query(prompt="Summarize what this repository is about", opt
         print(message.subtype, message.result, message.total_cost_usd)
 ```
 
-Two layers of control are easy to confuse ([custom tools](https://code.claude.com/docs/en/agent-sdk/custom-tools)):
+Hai lớp kiểm soát rất dễ nhầm ([custom tools](https://code.claude.com/docs/en/agent-sdk/custom-tools)):
 
-- **Availability** (`tools`): which tools the model can see at all.
-- **Permission** (`allowed_tools`, `disallowed_tools`, `permission_mode`): which calls run without asking.
+- **Có sẵn** (`tools`): model có thể nhìn thấy những công cụ nào.
+- **Quyền** (`allowed_tools`, `disallowed_tools`, `permission_mode`): lời gọi nào được chạy mà không cần hỏi.
 
-Listing a tool in `allowed_tools` does not remove the others; it only pre-approves. To make an agent truly read-only,
-limit `tools` *and* choose a permission mode that denies anything that would prompt.
+Liệt kê một công cụ trong `allowed_tools` không loại bỏ các công cụ khác; nó chỉ duyệt trước. Muốn agent thật sự chỉ
+đọc, hãy giới hạn `tools` *và* chọn chế độ quyền từ chối mọi thứ cần hỏi.
 
-### Authentication, licence and branding
+### Xác thực, giấy phép và thương hiệu
 
-- Use API-key authentication (or a cloud provider's) for anything you build on the SDK. The overview states that,
-  unless previously approved, Anthropic does not allow third-party developers to offer claude.ai login or rate limits
-  for their products ([overview](https://code.claude.com/docs/en/agent-sdk/overview)).
-- Use is governed by Anthropic's Commercial Terms of Service.
-- Branding: your product may say "Powered by Claude" but must not present itself as Claude Code.
+- Dùng xác thực bằng API key (hoặc của nhà cung cấp cloud) cho mọi thứ bạn xây trên SDK. Trang tổng quan nói rằng,
+  trừ khi đã được chấp thuận trước, Anthropic không cho phép nhà phát triển bên thứ ba cung cấp đăng nhập claude.ai
+  hoặc hạn mức của claude.ai cho sản phẩm của họ ([overview](https://code.claude.com/docs/en/agent-sdk/overview)).
+- Việc sử dụng tuân theo Điều khoản dịch vụ thương mại (Commercial Terms of Service) của Anthropic.
+- Thương hiệu: sản phẩm của bạn có thể ghi "Powered by Claude" nhưng không được tự giới thiệu là Claude Code.
 
-In the car: a dealer may say "with a Claude engine"; it may not paint the manufacturer's logo on its own car.
+Trong chiếc xe: đại lý được nói "dùng động cơ Claude"; không được sơn logo của hãng lên chiếc xe tự làm.
 
-## Managed Agents in one paragraph
+## Managed Agents trong một đoạn
 
-Managed Agents (beta header `managed-agents-2026-04-01`) is built around four objects: an **agent** (model, system
-prompt, tools, MCP servers, skills), an **environment** (where sessions run: an Anthropic-managed cloud sandbox or a
-self-hosted sandbox), a **session** (a running instance doing one task) and **events** (messages between your
-application and the agent, streamed over server-sent events). Agents are created once and referenced by ID; sessions
-keep their history server-side until you delete them
-([overview](https://platform.claude.com/docs/en/managed-agents/overview)). In the car: you register the vehicle spec
-with the leasing company once, then book trips by phone.
+Managed Agents (header beta `managed-agents-2026-04-01`) xoay quanh bốn đối tượng: **agent** (model, system prompt,
+công cụ, MCP server, skill), **environment** (nơi session chạy: sandbox trên cloud do Anthropic quản lý hoặc sandbox
+bạn tự host), **session** (một phiên bản đang chạy làm một việc) và **event** (các message giữa ứng dụng của bạn và
+agent, truyền qua server-sent events). Agent được tạo một lần và tham chiếu bằng ID; session giữ lịch sử phía máy chủ
+cho tới khi bạn xóa ([overview](https://platform.claude.com/docs/en/managed-agents/overview)). Trong chiếc xe: bạn
+đăng ký thông số xe với công ty cho thuê một lần, sau đó gọi điện đặt chuyến.
 
-## Pitfalls
+## Lỗi thường gặp
 
-- **Picking the chassis for a moped.** A one-shot classification does not need the Agent SDK.
-- **Confusing availability and permission** (above). Test that a forbidden tool is really refused.
-- **Forgetting the SDK is stateful.** Sessions, working files and transcripts live on the local disk of the process
-  that ran them, unless you add a `SessionStore` and storage for working files (Chapter 11).
-- **Building on a claude.ai subscription login.** Use API credentials for products.
+- **Mua khung gầm ô tô cho một chiếc xe máy.** Một lần phân loại đơn lẻ không cần Agent SDK.
+- **Nhầm giữa "có sẵn" và "quyền"** (ở trên). Hãy test để chắc một công cụ bị cấm thật sự bị từ chối.
+- **Quên rằng SDK có trạng thái.** Session, file làm việc và bản ghi nằm trên đĩa cục bộ của tiến trình đã chạy chúng,
+  trừ khi bạn thêm `SessionStore` và chỗ lưu file làm việc (chương 11).
+- **Xây sản phẩm trên đăng nhập gói claude.ai.** Hãy dùng thông tin xác thực API cho sản phẩm.
 
-## To write
-- The same task in all four harnesses, side by side, with token counts.
-- A Managed Agents quickstart in Python, copied from the official quickstart.
+## Cần viết
+- Cùng một việc trên cả bốn harness, đặt cạnh nhau, kèm số token.
+- Quickstart Managed Agents bằng Python, chép từ quickstart chính thức.

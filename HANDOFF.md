@@ -7,7 +7,8 @@ Snapshot of 2026-12-12 (second session), for whoever continues writing.
 - Site: https://phamtuanchip.github.io/agent_book/ (GitHub Pages from `main` /, Jekyll theme Cayman, `jekyll-relative-links`
   turns `.md` links into `.html`). A push to `main` rebuilds it in about a minute.
 - Layout: `README.md` (home, table of contents, guide for writers) · `chapters/NN-*.md` · `code/` (runnable samples and
-  the `garage` platform, offline tests) · `assets/` (`diagram.html` is the source of `agent-architecture.png`) ·
+  the `garage` platform, offline tests) · `en/` (English edition) · `assets/` (`diagram.html` and
+  `platform-detail.html` are the bilingual sources of the PNGs) ·
   `_config.yml` · `CLAUDE.md` (standing rules for agents working here).
 
 ## Chapter status
@@ -35,15 +36,17 @@ platform (Chapters 18-19).
 
 ## Suggested next steps (in order)
 1. Run the live examples once with an API key and paste real outputs and costs into chapters 1, 2 and 10.
-2. Diagrams are done: `assets/diagram.html` → `agent-architecture.png` (1400x950, high level: manufacturer,
-   dealership, driver's seat) and `assets/platform-detail.html` → `platform-detail.png` (1600x1150, detailed platform
-   design). Re-render both with Playwright after any edit; keep them in step with chapters 0 and 18.
+2. Diagrams are architecture views, not flows: `assets/diagram.html` (layered view: channels, platform, agent runtime,
+   providers, with interfaces and cross-cutting concerns) and `assets/platform-detail.html` (component and deployment
+   view by trust zone, plus data contracts, interfaces, quality attributes, deployment options). One HTML file per
+   diagram, two languages: render full page with Playwright, `?lang=vi` → `*.png`, `?lang=en` → `*-en.png` (widths
+   2000 / 2500, generous spacing; readers zoom). Keep them in step with chapters 0 and 18 (both editions).
 3. Chapter 19 exercises 1-3 (workdir preparation, timeout, HTTP gateway) with tests; then a `ManagedAgentsRunner`
    copied from the official Managed Agents quickstart (never guess the API names).
 4. Chapter 16 labs 1-3 starter code (Lab 1 can start from `code/hooks/observe.py`).
 5. Re-check chapter 17 (items listed below) and the beta features named in chapters 2, 9, 13, 18.
 6. Chapter 15 after the admin console ships, kept generic.
-7. Optional: a Vietnamese edition, and a sidebar navigation theme.
+7. Keep `en/` in step with `chapters/` (Vietnamese is written first). Optional: a sidebar navigation theme.
 
 Open items from the first session for chapter 17: confirmed only from search snippets: the Codex subagent file format,
 the Codex OpenTelemetry config, the Copilot IDE list, `claude mcp serve`; the Jules shutdown dates come from a
@@ -55,7 +58,9 @@ secondary source; the Antigravity CLI licence was not found.
   (`my-dashboard`, `example.com`, agent names like `coder`, `reviewer`).
 - Before every push, grep the tree for anything private and look at any new image.
 - Commit as the personal identity (`Pham Tuan <phamtuanchip@gmail.com>`), already set in this clone's git config.
-- English text; the glossary keeps the Vietnamese terms.
+- Vietnamese first: `README.md` and `chapters/` are the Vietnamese edition; `en/README.md` and `en/chapters/` are the
+  English edition and follow it. Keep product and code names in English (agent, hook, harness, MCP…), explained in
+  Vietnamese on first use and in Appendix A. Code, comments and agent prompts in `code/` stay in English.
 
 ## Origin of the material
 The first drafts come from a working session on 2026-12-12: an explainer of the agent loop, harnesses, the Agent SDK,

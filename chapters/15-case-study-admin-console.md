@@ -1,24 +1,24 @@
-# 15. Case study: a web admin console built by agents
+# 15. Tình huống thực tế: trang quản trị web do agent xây
 
-**Status:** Outline · **Goal:** an end-to-end example that uses every chapter.
+**Trạng thái:** Dàn ý · **Mục tiêu:** một ví dụ từ đầu đến cuối dùng tới mọi chương.
 
-> **In the car.** The owner's instrument panel showed warning lights but no way to open the bonnet. This chapter adds
-> a locked service hatch: full access to the engine bay, but only for the owner, with an alarm, a logbook and a kill
-> switch. It also shows a breakdown in practice: a delegated car that never handed over its deliveries.
+> **Trong chiếc xe.** Táp-lô của chủ xe hiện đèn cảnh báo nhưng không có cách nào mở nắp capô. Chương này thêm một cửa
+> bảo dưỡng có khóa: vào được toàn bộ khoang máy, nhưng chỉ chủ xe, có chuông báo động, sổ nhật ký và nút ngắt khẩn.
+> Chương cũng cho thấy một sự cố trên thực tế: một chiếc xe được cử đi nhưng không bao giờ giao hàng về.
 
-## The story
-A personal monitoring dashboard (live agent tree, history, host health) only showed warnings; reading the logs still
-needed SSH. The goal: an **Admin** tab with a full-privilege web terminal on the host, usable from desktop and mobile.
+## Câu chuyện
+Một dashboard theo dõi cá nhân (cây agent trực tiếp, lịch sử, sức khỏe máy chủ) chỉ hiện cảnh báo; muốn đọc log vẫn
+phải SSH. Mục tiêu: một tab **Admin** có terminal web đầy đủ quyền trên máy chủ, dùng được từ máy tính và điện thoại.
 
-## Design decisions (and the chapter each illustrates)
-- Local PTY, no SSH; tmux-backed tabs that survive a disconnect (Ch. 13).
-- Same origin as the dashboard; the terminal runs as a separate process; the dashboard never executes commands (Ch. 7).
-- Guardrails even at full privilege: an identity proxy JWT on HTTP + WebSocket, an e-mail allowlist, Origin + CSRF
-  checks, a kill switch that stops the backend, session audit without keystrokes (Ch. 7, 9).
-- "Warning → log shortcut → fix": the URL carries an alert id, never a command (Ch. 7).
-- Admin as the first front-end plugin; a plugin store later, with plugins sandboxed in iframes (Ch. 6).
-- Delegation: the first remote agent stalled without pushing and lost its work; the restart ran locally with mandatory
-  small pushes (Ch. 4, 11).
+## Các quyết định thiết kế (và chương mà mỗi quyết định minh họa)
+- PTY cục bộ, không dùng SSH; các tab dựa trên tmux, sống sót khi mất kết nối (chương 13).
+- Cùng origin với dashboard; terminal chạy như một tiến trình riêng; dashboard không bao giờ chạy lệnh (chương 7).
+- Có guardrail ngay cả khi đầy đủ quyền: JWT của identity proxy trên HTTP + WebSocket, allowlist e-mail, kiểm tra
+  Origin + CSRF, nút dừng khẩn tắt backend, kiểm toán session mà không ghi phím gõ (chương 7, 9).
+- "Cảnh báo → lối tắt tới log → sửa": URL mang ID cảnh báo, không bao giờ mang lệnh (chương 7).
+- Admin là plugin giao diện đầu tiên; sau này có kho plugin, plugin được sandbox trong iframe (chương 6).
+- Giao việc: agent từ xa đầu tiên bị treo mà chưa push nên mất hết việc; lần chạy lại thực hiện cục bộ với bắt buộc push
+  từng bước nhỏ (chương 4, 11).
 
-## To write
-- Screenshots, the final architecture diagram, and the test list.
+## Cần viết
+- Ảnh chụp màn hình, sơ đồ kiến trúc cuối cùng, và danh sách test.

@@ -1,44 +1,44 @@
-# 8. Hooks
+# 8. Hook
 
-**Status:** Draft · **Goal:** the reader uses hooks for observability and policy without burning tokens.
+**Trạng thái:** Nháp · **Mục tiêu:** người đọc dùng hook để quan sát và áp chính sách mà không đốt token.
 
-> **In the car.** Hooks are the sensors and interlocks wired into the car: the event recorder that notes every brake
-> and turn, the interlock that will not start the engine without a seat belt, the chime when a door is open. They work
-> whatever the driver thinks, and they cost no fuel unless they flash a message the driver must read.
+> **Trong chiếc xe.** Hook là cảm biến và khóa liên động đi dây sẵn trong xe: hộp đen ghi lại mỗi lần phanh và đánh
+> lái, khóa liên động không cho nổ máy khi chưa thắt dây an toàn, tiếng chuông khi cửa còn mở. Chúng hoạt động bất kể
+> tài xế nghĩ gì, và không tốn xăng trừ khi chúng bật lên một thông báo tài xế phải đọc.
 
-## What a hook is
+## Hook là gì
 
-A hook is **your code, run by the harness, at a lifecycle event**. In Claude Code a hook is usually a shell command
-configured in `settings.json`; in the Agent SDK it is a Python or TypeScript callback
+Hook là **code của bạn, do harness chạy, tại một sự kiện trong vòng đời**. Trong Claude Code, hook thường là một lệnh
+shell khai báo trong `settings.json`; trong Agent SDK, đó là một callback Python hoặc TypeScript
 ([Claude Code hooks](https://code.claude.com/docs/en/hooks), [SDK hooks](https://code.claude.com/docs/en/agent-sdk/hooks)).
 
-Common events:
+Các sự kiện thường gặp:
 
-| Event | Fires | Typical use |
+| Sự kiện | Kích hoạt khi | Công dụng thường gặp |
 |---|---|---|
-| `SessionStart` | A session starts or resumes | Log, inject a little context |
-| `UserPromptSubmit` | A prompt is submitted | Add context, block a prompt |
-| `PreToolUse` | Before a tool runs | **Policy**: allow, deny, ask, modify |
-| `PostToolUse` | After a tool returns | Audit, lint after an edit |
-| `SubagentStart` / `SubagentStop` | A subagent starts / ends | Track the agent tree |
-| `PreCompact` | Before compaction | Archive the full transcript |
-| `Stop` | The agent finishes its turn | Check the result, notify |
-| `SessionEnd` | A session ends | Clean up |
+| `SessionStart` | Session bắt đầu hoặc tiếp tục | Ghi log, chèn một chút ngữ cảnh |
+| `UserPromptSubmit` | Một prompt được gửi | Thêm ngữ cảnh, chặn prompt |
+| `PreToolUse` | Trước khi công cụ chạy | **Chính sách**: cho phép, từ chối, hỏi, sửa |
+| `PostToolUse` | Sau khi công cụ trả kết quả | Kiểm toán, chạy linter sau khi sửa |
+| `SubagentStart` / `SubagentStop` | Subagent bắt đầu / kết thúc | Theo dõi cây agent |
+| `PreCompact` | Trước khi nén | Lưu trữ bản ghi đầy đủ |
+| `Stop` | Agent kết thúc lượt của nó | Kiểm tra kết quả, thông báo |
+| `SessionEnd` | Session kết thúc | Dọn dẹp |
 
-Claude Code and the TypeScript SDK have more events; the Python SDK supports a subset (check the table in
-[SDK hooks](https://code.claude.com/docs/en/agent-sdk/hooks) for your version).
+Claude Code và SDK TypeScript có nhiều sự kiện hơn; SDK Python hỗ trợ một phần (xem bảng trong
+[SDK hooks](https://code.claude.com/docs/en/agent-sdk/hooks) cho phiên bản của bạn).
 
-## Cost: zero tokens, unless you speak
+## Chi phí: không token nào, trừ khi bạn lên tiếng
 
-Hooks run in your process, outside the model's context. They cost **0 tokens** unless their output is fed back to the
-model: extra context from `SessionStart` or `UserPromptSubmit`, or a block reason from `PreToolUse`. Keep the output
-empty or one line.
+Hook chạy trong tiến trình của bạn, ngoài ngữ cảnh của model. Chúng tốn **0 token** trừ khi output của chúng được đưa
+lại cho model: ngữ cảnh thêm từ `SessionStart` hoặc `UserPromptSubmit`, hoặc lý do chặn từ `PreToolUse`. Hãy giữ output
+trống hoặc chỉ một dòng.
 
-## The input a hook receives
+## Đầu vào hook nhận được
 
-Claude Code passes the event as JSON on stdin. Common fields include `session_id`, `transcript_path`, `cwd`,
-`permission_mode` and `hook_event_name`; inside a subagent, `agent_id` and `agent_type` are added; `PreToolUse` adds
-`tool_name`, `tool_input` and `tool_use_id`. Example:
+Claude Code truyền sự kiện dưới dạng JSON qua stdin. Các trường thường gặp gồm `session_id`, `transcript_path`, `cwd`,
+`permission_mode` và `hook_event_name`; bên trong subagent có thêm `agent_id` và `agent_type`; `PreToolUse` thêm
+`tool_name`, `tool_input` và `tool_use_id`. Ví dụ:
 
 ```json
 {
@@ -52,13 +52,13 @@ Claude Code passes the event as JSON on stdin. Common fields include `session_id
 }
 ```
 
-Exit codes: `0` success (JSON on stdout is applied); `2` blocking error (on events that can block, the action stops and
-stderr goes back as the reason); anything else is a non-blocking error and the action proceeds. **To enforce a policy,
-use exit 2** (or JSON with `permissionDecision: "deny"`).
+Exit code: `0` là thành công (JSON trên stdout được áp dụng); `2` là lỗi chặn (với các sự kiện có thể chặn, hành động
+dừng lại và stderr được gửi lại làm lý do); mọi giá trị khác là lỗi không chặn và hành động vẫn tiếp tục. **Muốn cưỡng
+chế chính sách, hãy dùng exit 2** (hoặc JSON với `permissionDecision: "deny"`).
 
-## Example 1: a zero-token observer (the trip recorder)
+## Ví dụ 1: người quan sát không tốn token (hộp đen ghi hành trình)
 
-[`code/hooks/observe.py`](../code/hooks/observe.py) appends one JSON line per event and prints nothing:
+[`code/hooks/observe.py`](../code/hooks/observe.py) nối thêm một dòng JSON cho mỗi sự kiện và không in gì ra:
 
 ```python
 KEEP = ("session_id", "hook_event_name", "agent_id", "agent_type", "tool_name", "cwd")
@@ -67,16 +67,16 @@ event = json.load(sys.stdin)
 record = {"ts": round(time.time(), 3), **{k: event[k] for k in KEEP if k in event}}
 with open(log_path, "a") as fh:
     fh.write(json.dumps(record) + "\n")
-sys.exit(0)        # never block, never print
+sys.exit(0)        # không bao giờ chặn, không bao giờ in
 ```
 
-It keeps IDs and names only: no prompts, no tool inputs, so the log holds nothing sensitive. This is Lab 1 of the
-practice project (Chapter 16) and the raw feed of a dashboard (Chapter 9).
+Nó chỉ giữ ID và tên: không có prompt, không có tham số công cụ, nên log không chứa gì nhạy cảm. Đây là Lab 1 của dự án
+thực hành (chương 16) và là nguồn dữ liệu thô cho dashboard (chương 9).
 
-## Example 2: a brake (PreToolUse guard)
+## Ví dụ 2: phanh (bộ chặn PreToolUse)
 
-[`code/hooks/guard_bash.py`](../code/hooks/guard_bash.py) blocks recursive force deletes, force pushes, pushes to
-`main` and `curl | sh`:
+[`code/hooks/guard_bash.py`](../code/hooks/guard_bash.py) chặn xóa đệ quy cưỡng bức, force push, push lên `main` và
+`curl | sh`:
 
 ```python
 reason = check(event.get("tool_input", {}).get("command", ""))
@@ -85,9 +85,9 @@ if reason:
     sys.exit(2)
 ```
 
-## Registering them
+## Đăng ký hook
 
-`.claude/settings.json` (project) — full file in
+`.claude/settings.json` (dự án) — file đầy đủ ở
 [`code/hooks/settings.example.json`](../code/hooks/settings.example.json):
 
 ```json
@@ -106,9 +106,9 @@ if reason:
 }
 ```
 
-The `matcher` filters by tool name (`Bash`, `Write|Edit`, `mcp__shop__.*`).
+`matcher` lọc theo tên công cụ (`Bash`, `Write|Edit`, `mcp__shop__.*`).
 
-## The same in the Agent SDK
+## Điều tương tự trong Agent SDK
 
 ```python
 from claude_agent_sdk import ClaudeAgentOptions, HookMatcher
@@ -128,23 +128,23 @@ options = ClaudeAgentOptions(
 )
 ```
 
-(Adapted from the [SDK hooks](https://code.claude.com/docs/en/agent-sdk/hooks) page.) Note the docs' own warning: this
-matcher does not see a `.env` written by a `Bash` command, which is why the sandbox matters (Chapter 7).
+(Phỏng theo trang [SDK hooks](https://code.claude.com/docs/en/agent-sdk/hooks).) Lưu ý chính tài liệu cảnh báo:
+matcher này không thấy file `.env` được ghi bằng lệnh `Bash`, đó là lý do sandbox quan trọng (chương 7).
 
-## Testing hooks
+## Kiểm thử hook
 
-Hooks are small programs: test them like programs. [`code/tests/test_hooks.py`](../code/tests/test_hooks.py) feeds JSON
-on stdin and checks exit codes, stderr and the log line, including "bad input never fails" and "no prompt text is
-logged".
+Hook là những chương trình nhỏ: hãy test chúng như chương trình. [`code/tests/test_hooks.py`](../code/tests/test_hooks.py)
+đưa JSON vào stdin và kiểm tra exit code, stderr và dòng log, kể cả các trường hợp "đầu vào hỏng không bao giờ làm lỗi"
+và "không ghi nội dung prompt vào log".
 
-## Hook security
+## Bảo mật cho hook
 
-- Hooks run **with your user's rights** and see every tool input. Review third-party hooks (from plugins, from a
-  cloned repo) as you would review a script you are about to run.
-- A slow hook slows every tool call. Keep it fast, or use the SDK's async hooks for background work.
-- A hook that crashes should fail **open** for observers and **closed** for policy (`on_failure="block"` in the SDK's
-  `HookMatcher`).
+- Hook chạy **với quyền của người dùng của bạn** và thấy mọi tham số công cụ. Hãy review hook của bên thứ ba (từ plugin,
+  từ repo vừa clone) như review một script bạn sắp chạy.
+- Hook chậm làm chậm mọi lần gọi công cụ. Hãy giữ nó nhanh, hoặc dùng hook bất đồng bộ của SDK cho việc chạy nền.
+- Hook bị lỗi nên **mở** (cho qua) với hook quan sát và **đóng** (chặn) với hook chính sách (`on_failure="block"` trong
+  `HookMatcher` của SDK).
 
-## To write
-- A `PostToolUse` hook that runs the linter after `Edit` and reports only failures.
-- A `PreCompact` hook that archives the transcript to object storage.
+## Cần viết
+- Một hook `PostToolUse` chạy linter sau `Edit` và chỉ báo lỗi.
+- Một hook `PreCompact` lưu bản ghi vào object storage.

@@ -1,52 +1,52 @@
-# 6. Tools and integrations: built-in tools, MCP, skills, plugins
+# 6. Công cụ và tích hợp: tool có sẵn, MCP, skill, plugin
 
-**Status:** Draft · **Goal:** the reader gives each agent exactly the tools it needs, and no more, and knows when to
-build an MCP server, a custom tool or a skill.
+**Trạng thái:** Nháp · **Mục tiêu:** người đọc cho mỗi agent đúng những công cụ nó cần, không hơn, và biết khi nào nên
+xây MCP server, công cụ tự viết hay skill.
 
-> **In the car.** Tools are the controls and accessories: steering, pedals, wipers, GPS, a trailer hitch. A delivery
-> van needs a hitch; a school bus does not. **MCP** is the standard socket: any accessory built to the standard plugs
-> into any car that has the socket, whoever made either. A **plugin** is an accessory kit from the catalogue: the
-> parts, the mounting and the manual in one box.
+> **Trong chiếc xe.** Công cụ là bộ điều khiển và phụ kiện: vô lăng, bàn đạp, gạt mưa, GPS, móc kéo rơ-moóc. Xe tải
+> giao hàng cần móc kéo; xe buýt trường học thì không. **MCP** là ổ cắm chuẩn: phụ kiện nào làm theo chuẩn cũng cắm
+> được vào mọi xe có ổ đó, bất kể ai làm ra cái nào. **Plugin** là một bộ phụ kiện trong catalogue: linh kiện, đồ gá và
+> sách hướng dẫn trong một hộp.
 
-## Kinds of tools
+## Các loại công cụ
 
-| Kind | Who runs it | Examples |
+| Loại | Ai chạy | Ví dụ |
 |---|---|---|
-| **Built-in harness tools** | The harness, on your machine or sandbox | `Read`, `Edit`, `Write`, `Glob`, `Grep`, `Bash`, `WebSearch`, `WebFetch`, `Agent`, `Skill` ([agent loop](https://code.claude.com/docs/en/agent-sdk/agent-loop)) |
-| **Custom tools** | Your code | A function that looks up an order, an in-process SDK MCP tool |
-| **MCP tools** | An MCP server (local process or remote URL) | GitHub, a database, a ticket system |
-| **Server tools** (Messages API) | Anthropic's infrastructure | Web search, web fetch, code execution ([tool use](https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview)) |
+| **Công cụ dựng sẵn của harness** | Harness, trên máy hoặc sandbox của bạn | `Read`, `Edit`, `Write`, `Glob`, `Grep`, `Bash`, `WebSearch`, `WebFetch`, `Agent`, `Skill` ([agent loop](https://code.claude.com/docs/en/agent-sdk/agent-loop)) |
+| **Công cụ tự viết** | Code của bạn | Một hàm tra cứu đơn hàng, một công cụ SDK MCP chạy trong tiến trình |
+| **Công cụ MCP** | Một MCP server (tiến trình cục bộ hoặc URL từ xa) | GitHub, cơ sở dữ liệu, hệ thống ticket |
+| **Server tool** (Messages API) | Hạ tầng của Anthropic | Tìm kiếm web, tải trang web, chạy code ([tool use](https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview)) |
 
-## MCP: the standard socket
+## MCP: ổ cắm chuẩn
 
-The **Model Context Protocol** is an open standard, introduced by Anthropic in 2024, for connecting models to tools and
-data ([announcement](https://www.anthropic.com/news/model-context-protocol),
-[specification](https://modelcontextprotocol.io/specification/2025-06-18)). An MCP server exposes tools (and resources
-and prompts); any MCP client, Claude Code, the Agent SDK, Managed Agents or another vendor's agent, can use them.
+**Model Context Protocol** là một chuẩn mở, do Anthropic giới thiệu năm 2024, để kết nối model với công cụ và dữ liệu
+([thông báo](https://www.anthropic.com/news/model-context-protocol),
+[đặc tả](https://modelcontextprotocol.io/specification/2025-06-18)). Một MCP server cung cấp công cụ (và resource,
+prompt); bất kỳ MCP client nào, dù là Claude Code, Agent SDK, Managed Agents hay agent của hãng khác, đều dùng được.
 
-Why it matters for a platform: tools behind MCP are **portable**. You write the "orders" integration once and every
-harness, Claude's or another vendor's (Chapter 17), can plug it in. That is one of the pillars of an independent
-platform (Chapter 18).
+Vì sao điều này quan trọng với một nền tảng: công cụ đặt sau MCP thì **mang đi được**. Bạn viết phần tích hợp "đơn
+hàng" một lần và mọi harness, của Claude hay của hãng khác (chương 17), đều cắm vào được. Đó là một trong những trụ
+cột của nền tảng độc lập (chương 18).
 
-Tool names from MCP servers follow `mcp__<server>__<tool>` in Claude Code and the SDK, which is how you allow or deny
-them ([SDK MCP](https://code.claude.com/docs/en/agent-sdk/mcp)).
+Tên công cụ từ MCP server có dạng `mcp__<server>__<tool>` trong Claude Code và SDK; bạn dùng đúng tên đó để cho phép
+hay cấm ([SDK MCP](https://code.claude.com/docs/en/agent-sdk/mcp)).
 
-## A custom tool in the Agent SDK
+## Một công cụ tự viết trong Agent SDK
 
-The SDK hosts small tools **in-process** as an MCP server, so you do not need a separate program
+SDK chạy các công cụ nhỏ **ngay trong tiến trình** như một MCP server, nên bạn không cần một chương trình riêng
 ([custom tools](https://code.claude.com/docs/en/agent-sdk/custom-tools)):
 
 ```python
 from typing import Any
 from claude_agent_sdk import ClaudeAgentOptions, ToolAnnotations, create_sdk_mcp_server, query, tool
 
-ORDERS = {"A-1001": "shipped", "A-1002": "packing"}   # stand-in for your database
+ORDERS = {"A-1001": "shipped", "A-1002": "packing"}   # thay cho cơ sở dữ liệu của bạn
 
 @tool(
     "order_status",
     "Look up the status of one order by its id, e.g. A-1001.",
     {"order_id": str},
-    annotations=ToolAnnotations(readOnlyHint=True),   # read-only: may run in parallel
+    annotations=ToolAnnotations(readOnlyHint=True),   # chỉ đọc: có thể chạy song song
 )
 async def order_status(args: dict[str, Any]) -> dict[str, Any]:
     status = ORDERS.get(args["order_id"])
@@ -58,76 +58,79 @@ shop = create_sdk_mcp_server(name="shop", version="1.0.0", tools=[order_status])
 
 options = ClaudeAgentOptions(
     mcp_servers={"shop": shop},
-    tools=[],                                   # no built-in tools at all
-    allowed_tools=["mcp__shop__order_status"],  # pre-approve only this one
+    tools=[],                                   # không có công cụ dựng sẵn nào
+    allowed_tools=["mcp__shop__order_status"],  # chỉ duyệt trước đúng công cụ này
 )
 # async for message in query(prompt="Where is order A-1002?", options=options): ...
 ```
 
-Things the docs point out:
+Những điều tài liệu nhấn mạnh:
 
-- A handler error does not stop the loop; return `is_error: True` with a message the model can act on.
-- Annotations (`readOnlyHint`, `destructiveHint`, …) are **hints, not enforcement**. Keep them truthful.
-- Tool search is on by default for SDK MCP tools: the model sees names and loads full schemas on demand, which keeps the
-  context small when you have many tools.
+- Lỗi trong handler không dừng vòng lặp; hãy trả `is_error: True` kèm thông điệp mà model có thể dựa vào để xử lý.
+- Annotation (`readOnlyHint`, `destructiveHint`, …) là **gợi ý, không phải cưỡng chế**. Hãy giữ chúng đúng sự thật.
+- Tool search bật mặc định cho công cụ SDK MCP: model thấy tên và nạp schema đầy đủ khi cần, giúp ngữ cảnh nhỏ gọn khi
+  có nhiều công cụ.
 
-## Writing tools the model uses well
+## Viết công cụ để model dùng tốt
 
-From Anthropic's [Writing effective tools for agents](https://www.anthropic.com/engineering/writing-tools-for-agents):
+Theo bài [Writing effective tools for agents](https://www.anthropic.com/engineering/writing-tools-for-agents) của
+Anthropic:
 
-- **Fewer, higher-level tools.** `schedule_meeting` beats `list_users` + `list_events` + `create_event` when that is
-  the task.
-- **Clear names and descriptions**, written for a new colleague: what it does, when to use it, what the parameters
-  mean, an example value.
-- **Meaningful outputs**: names instead of opaque IDs, a `concise`/`detailed` option, pagination and truncation with a
-  note saying so.
-- **Helpful errors**: "No order A-1009. Order ids look like A-1001." beats `KeyError`.
-- **Evaluate tools with real tasks** and read the transcripts to see where the model gets confused (Chapter 12).
+- **Ít công cụ hơn, mức cao hơn.** `schedule_meeting` tốt hơn `list_users` + `list_events` + `create_event` khi đó
+  chính là nhiệm vụ.
+- **Tên và mô tả rõ ràng**, viết như cho một đồng nghiệp mới: nó làm gì, khi nào dùng, tham số nghĩa là gì, một giá trị
+  ví dụ.
+- **Output có ý nghĩa**: tên thay vì ID khó hiểu, tùy chọn `concise`/`detailed`, phân trang và cắt bớt kèm ghi chú nói
+  rõ đã cắt.
+- **Lỗi có ích**: "No order A-1009. Order ids look like A-1001." tốt hơn `KeyError`.
+- **Đánh giá công cụ bằng nhiệm vụ thật** và đọc bản ghi để thấy model bối rối ở đâu (chương 12).
 
-## Skills, agents, commands, plugins
+## Skill, agent, command, plugin
 
-| | What it is | Lives in | In the car |
+| | Là gì | Nằm ở | Trong chiếc xe |
 |---|---|---|---|
-| **Skill** | Knowledge and steps loaded into the **current** agent when relevant | `.claude/skills/<name>/SKILL.md` | A manual from the glovebox |
-| **Agent** | A **separate worker** with its own context, tools and model | `.claude/agents/<name>.md` | A second car |
-| **Command** | A shortcut the user types (`/review`) | `.claude/commands/` or a skill | A button on the dashboard |
-| **Plugin** | A bundle of skills, agents, commands, hooks and MCP servers, installable from a marketplace ([plugins](https://code.claude.com/docs/en/plugins/overview)) | A plugin repo | An accessory kit |
+| **Skill** | Kiến thức và các bước được nạp vào agent **hiện tại** khi liên quan | `.claude/skills/<name>/SKILL.md` | Sách hướng dẫn trong hộc găng tay |
+| **Agent** | Một **thợ riêng** với ngữ cảnh, công cụ và model riêng | `.claude/agents/<name>.md` | Chiếc xe thứ hai |
+| **Command** | Lối tắt người dùng gõ (`/review`) | `.claude/commands/` hoặc một skill | Nút bấm trên táp-lô |
+| **Plugin** | Một gói gồm skill, agent, command, hook và MCP server, cài từ marketplace ([plugins](https://code.claude.com/docs/en/plugins/overview)) | Một repo plugin | Bộ phụ kiện |
 
-Choosing between them:
+Chọn giữa chúng:
 
-- The model needs **know-how** (how we write migrations) → a skill.
-- The job needs **isolation** (separate context, fewer tools, another model) → an agent.
-- The model needs to **reach a system** (database, ticket tracker) → an MCP server or a custom tool.
-- You want to **ship all of it to a team** → a plugin.
+- Model cần **kiến thức cách làm** (chúng ta viết migration thế nào) → skill.
+- Công việc cần **cô lập** (ngữ cảnh riêng, ít công cụ hơn, model khác) → agent.
+- Model cần **chạm tới một hệ thống** (cơ sở dữ liệu, hệ thống ticket) → MCP server hoặc công cụ tự viết.
+- Bạn muốn **phát hành tất cả cho một nhóm** → plugin.
 
-## MCP server or skill?
+## MCP server hay skill?
 
-| Question | MCP server | Skill |
+| Câu hỏi | MCP server | Skill |
 |---|---|---|
-| Does it call an external system with credentials? | Yes: keep the credentials in the server | No |
-| Must it work in other vendors' agents too? | Yes, MCP is a standard | Partly: the Agent Skills format is published, but support varies |
-| Is it mostly instructions and small scripts? | Overkill | Yes |
-| Does it need strict input validation and audit? | Yes, code with a schema | Scripts can, but less naturally |
+| Nó có gọi hệ thống bên ngoài bằng thông tin xác thực không? | Có: giữ thông tin xác thực trong server | Không |
+| Nó có phải chạy được trong agent của hãng khác không? | Có, MCP là một chuẩn | Một phần: định dạng Agent Skills đã công bố, nhưng mức hỗ trợ khác nhau |
+| Nó chủ yếu là chỉ dẫn và script nhỏ? | Quá cồng kềnh | Có |
+| Nó có cần kiểm tra đầu vào chặt và kiểm toán? | Có, code có schema | Script làm được, nhưng kém tự nhiên hơn |
 
-## Least privilege per role
+## Quyền tối thiểu theo vai trò
 
-| Role | Tools | Not |
+| Vai trò | Công cụ | Không được |
 |---|---|---|
-| Researcher / reader | `Read`, `Glob`, `Grep`, `WebSearch`, `WebFetch` | `Edit`, `Write`, `Bash` |
-| Reviewer | `Read`, `Glob`, `Grep` | anything that writes |
-| Test runner | `Bash` limited to test commands (`Bash(npm test *)`), `Read`, `Grep` | `Edit`, `Write` |
-| Coder | `Read`, `Glob`, `Grep`, `Edit`, `Write`, `Bash` in a sandbox | deploy tools, production credentials |
-| Customer-facing assistant | Your MCP tools only (`tools=[]` for built-ins) | shell, files |
+| Người nghiên cứu / đọc | `Read`, `Glob`, `Grep`, `WebSearch`, `WebFetch` | `Edit`, `Write`, `Bash` |
+| Người review | `Read`, `Glob`, `Grep` | mọi thứ có ghi |
+| Người chạy test | `Bash` giới hạn ở lệnh test (`Bash(npm test *)`), `Read`, `Grep` | `Edit`, `Write` |
+| Người viết code | `Read`, `Glob`, `Grep`, `Edit`, `Write`, `Bash` trong sandbox | công cụ deploy, thông tin xác thực production |
+| Trợ lý trực tiếp với khách hàng | Chỉ công cụ MCP của bạn (`tools=[]` cho phần dựng sẵn) | shell, file |
 
-Each extra tool is extra context, extra choice for the model, and extra attack surface (Chapter 7).
+Mỗi công cụ thêm vào là thêm ngữ cảnh, thêm lựa chọn cho model, và thêm bề mặt tấn công (chương 7).
 
-## Pitfalls
+## Lỗi thường gặp
 
-- **Giving every agent every tool** because it is easier.
-- **Thin wrappers around raw APIs**, which force the model to make ten calls and juggle IDs.
-- **Secrets in tool arguments or prompts.** Keep them inside the MCP server or behind a credential-injecting proxy.
-- **Trusting tool output.** Text returned by a tool (a web page, a ticket) can carry injected instructions (Chapter 7).
+- **Cho mọi agent mọi công cụ** vì như thế dễ hơn.
+- **Lớp bọc mỏng quanh API thô**, buộc model gọi mười lần và tự xoay xở với các ID.
+- **Khóa bí mật trong tham số công cụ hoặc prompt.** Giữ chúng trong MCP server hoặc sau một proxy tự gắn thông tin xác
+  thực.
+- **Tin vào output của công cụ.** Văn bản công cụ trả về (một trang web, một ticket) có thể mang chỉ dẫn bị cài vào
+  (chương 7).
 
-## To write
-- A standalone MCP server example (stdio) with tests, and the same server used from Claude Code and the SDK.
-- Tool search with a large tool set: measured context before and after.
+## Cần viết
+- Một ví dụ MCP server độc lập (stdio) có test, và cùng server đó dùng từ Claude Code và SDK.
+- Tool search với bộ công cụ lớn: đo ngữ cảnh trước và sau.

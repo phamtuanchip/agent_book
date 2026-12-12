@@ -1,108 +1,107 @@
-# 14. Human in the loop and governance
+# 14. Con người trong vòng lặp và quản trị
 
-**Status:** Draft · **Goal:** a team (or a platform's customers) can let agents work without losing control, and can
-show who did what.
+**Trạng thái:** Nháp · **Mục tiêu:** một nhóm (hoặc khách hàng của một nền tảng) có thể để agent làm việc mà không mất
+kiểm soát, và chỉ ra được ai đã làm gì.
 
-> **In the car.** Every car is registered, every driver is licensed, the fleet has an insurance policy and a rule book,
-> the logbook can be audited, and some things (selling the car, driving abroad) need the owner's signature. A
-> dealership adds its own layer: who may test-drive, which cars may leave the lot, who signs the papers.
+> **Trong chiếc xe.** Mỗi chiếc xe đều được đăng ký, mỗi tài xế đều có bằng lái, đội xe có hợp đồng bảo hiểm và quy
+> chế, sổ nhật ký có thể bị kiểm toán, và một số việc (bán xe, lái ra nước ngoài) cần chữ ký của chủ xe. Đại lý thêm
+> một lớp của riêng mình: ai được lái thử, xe nào được ra khỏi bãi, ai ký giấy tờ.
 
-## Approval points
+## Điểm duyệt
 
-Put a human approval on actions that are **irreversible**, **outward-facing** or **expensive**:
+Đặt bước duyệt của con người cho những hành động **không đảo ngược được**, **hướng ra bên ngoài** hoặc **tốn kém**:
 
-- merging, deploying, changing infrastructure or permissions;
-- messages to other people (e-mail, chat, comments under someone's name);
-- spending money, deleting data, exporting data.
+- merge, deploy, thay đổi hạ tầng hoặc quyền;
+- tin nhắn gửi người khác (e-mail, chat, bình luận dưới tên một người);
+- tiêu tiền, xóa dữ liệu, xuất dữ liệu.
 
-Make approvals **enforced**, not polite: the agent should lack the permission (a draft PR it cannot merge, a token
-without deploy rights), and the approval UI grants it for one action. Ways to wire it:
+Làm cho việc duyệt **có cưỡng chế**, không chỉ là phép lịch sự: agent không có quyền đó (một PR nháp nó không merge
+được, một token không có quyền deploy), và giao diện duyệt cấp quyền cho đúng một hành động. Các cách nối dây:
 
-| Mechanism | Where |
+| Cơ chế | Ở đâu |
 |---|---|
-| `can_use_tool` callback / `permission_mode="default"` | Agent SDK: your UI asks the user ([permissions](https://code.claude.com/docs/en/agent-sdk/permissions)) |
-| PreToolUse hook returning `ask` | Claude Code and the SDK |
-| Tool confirmation events / permission policies | Managed Agents (`always_ask` on a tool) |
-| Branch protection, required reviews, environments with approvers | Git hosting, CI/CD |
+| Callback `can_use_tool` / `permission_mode="default"` | Agent SDK: giao diện của bạn hỏi người dùng ([permissions](https://code.claude.com/docs/en/agent-sdk/permissions)) |
+| Hook PreToolUse trả về `ask` | Claude Code và SDK |
+| Sự kiện xác nhận công cụ / chính sách quyền | Managed Agents (`always_ask` trên một công cụ) |
+| Bảo vệ nhánh, review bắt buộc, environment có người duyệt | Nền tảng Git, CI/CD |
 
-Approvals are expensive for humans. If people approve everything without reading, the approval point is too fine:
-move it to the branch or the release, not each command.
+Việc duyệt tốn công sức của con người. Nếu mọi người duyệt hết mà không đọc, nghĩa là điểm duyệt quá vụn: hãy chuyển
+nó lên mức nhánh hoặc bản phát hành, không phải từng lệnh.
 
-## Agents as code
+## Agent là code
 
-Agent definitions, skills, hooks, prompts, MCP configs and policies are code:
+Định nghĩa agent, skill, hook, prompt, cấu hình MCP và chính sách đều là code:
 
-- keep them in git, reviewed by pull request;
-- version them; a production run records which version of each it used;
-- test them (Chapter 12) before they change;
-- give them owners.
+- giữ chúng trong git, review qua pull request;
+- đánh phiên bản; mỗi lần chạy production ghi lại nó đã dùng phiên bản nào của từng thứ;
+- test chúng (chương 12) trước khi thay đổi;
+- giao cho chúng người chịu trách nhiệm.
 
-Managed Agents store agents as versioned objects; sessions pin a version. In your own platform, store the agent spec's
-version or commit hash on every job ([`code/garage`](https://github.com/phamtuanchip/agent_book/tree/main/code/garage) keeps specs as files for that reason).
+Managed Agents lưu agent dưới dạng đối tượng có phiên bản; session ghim một phiên bản. Trong nền tảng của riêng bạn,
+hãy lưu phiên bản hoặc commit hash của đặc tả agent trên mỗi job
+([`code/garage`](https://github.com/phamtuanchip/agent_book/tree/main/code/garage) giữ đặc tả dưới dạng file vì lý do đó).
 
-## A one-page team policy (template)
+## Chính sách nhóm trong một trang (mẫu)
 
 ```text
-AGENT POLICY: <team>                                       owner: <name>, reviewed: <date>
+CHÍNH SÁCH AGENT: <nhóm>                            người phụ trách: <tên>, review: <ngày>
 
-1. Allowed uses     Coding on branches, reviews, docs, log analysis, test generation.
-2. Not allowed      Production credentials in agent environments; customer data in prompts
-                    unless the data-handling rules below are met.
-3. Approval needed  Merge to main, deploy, infrastructure changes, messages to customers,
-                    any spend above $<N> per run.
-4. Tools            Agents get the minimum tools for their role (see agents/*.md).
-                    bypassPermissions only in disposable CI containers.
-5. Data             What may be sent to the model provider: <classes>. Retention settings: <…>.
-                    No secrets in prompts, logs, commits.
-6. Identity         Agents act under their own service identities, never a person's account.
-                    Commits and comments are marked as agent-generated.
-7. Audit            Every run records: who started it, agent + version, model, tools used,
-                    cost, result, links to transcript and artifacts. Kept <N> days.
-8. Budgets          Per run, per user per day, per team per month.
-9. Incidents        Kill switch: <how>. Report to: <where>. Post-mortem within <N> days.
-10. Review          This policy and the agent catalogue are reviewed every <N> months.
+1. Được dùng         Viết code trên nhánh, review, tài liệu, phân tích log, sinh test.
+2. Không được        Thông tin xác thực production trong môi trường agent; dữ liệu khách hàng
+                     trong prompt trừ khi đáp ứng quy tắc xử lý dữ liệu bên dưới.
+3. Cần duyệt         Merge vào main, deploy, thay đổi hạ tầng, tin nhắn gửi khách hàng,
+                     mọi khoản chi trên $<N> mỗi lần chạy.
+4. Công cụ           Agent nhận công cụ tối thiểu cho vai trò (xem agents/*.md).
+                     bypassPermissions chỉ trong container CI dùng xong bỏ.
+5. Dữ liệu           Những gì được gửi cho nhà cung cấp model: <các loại>. Cấu hình lưu giữ: <…>.
+                     Không có khóa bí mật trong prompt, log, commit.
+6. Danh tính         Agent hoạt động dưới danh tính dịch vụ riêng, không bao giờ dùng tài khoản
+                     của một người. Commit và bình luận được đánh dấu do agent tạo.
+7. Kiểm toán         Mỗi lần chạy ghi lại: ai khởi động, agent + phiên bản, model, công cụ đã
+                     dùng, chi phí, kết quả, liên kết tới bản ghi và artifact. Giữ <N> ngày.
+8. Ngân sách         Mỗi lần chạy, mỗi người mỗi ngày, mỗi nhóm mỗi tháng.
+9. Sự cố             Nút dừng khẩn: <cách làm>. Báo cáo tới: <đâu>. Họp rút kinh nghiệm trong <N> ngày.
+10. Review           Chính sách này và danh mục agent được review mỗi <N> tháng.
 ```
 
-## Audit trail
+## Dấu vết kiểm toán
 
-For every run you should be able to answer: who asked for it, which agent (and version), which model, what it could
-do, what it did (tools called, files changed, commands run, blocked attempts), what it cost, what it produced, and who
-approved what. The events in Chapter 9 plus the transcript cover this; keep both under access control and a retention
-period.
+Với mỗi lần chạy, bạn phải trả lời được: ai yêu cầu, agent nào (và phiên bản nào), model nào, nó có quyền làm gì, nó đã
+làm gì (công cụ đã gọi, file đã đổi, lệnh đã chạy, các lần bị chặn), tốn bao nhiêu, tạo ra gì, và ai đã duyệt gì. Các
+sự kiện ở chương 9 cộng với bản ghi đáp ứng điều này; hãy đặt cả hai dưới kiểm soát truy cập và có thời hạn lưu giữ.
 
-## Data and legal
+## Dữ liệu và pháp lý
 
-- **What leaves your organisation**: everything in the context is sent to the model provider. Classify data and decide
-  what may go. Check the provider's data-retention options; some features are not eligible for zero data retention
-  (Managed Agents is stateful and, as of this writing, not ZDR or HIPAA eligible:
+- **Cái gì rời khỏi tổ chức của bạn**: mọi thứ trong ngữ cảnh đều được gửi tới nhà cung cấp model. Hãy phân loại dữ
+  liệu và quyết định cái gì được gửi. Kiểm tra các tùy chọn lưu giữ dữ liệu của nhà cung cấp; một số tính năng không đủ
+  điều kiện zero data retention (Managed Agents có trạng thái và, tại thời điểm viết, không đủ điều kiện ZDR hay HIPAA:
   [overview](https://platform.claude.com/docs/en/managed-agents/overview)).
-- **Terms**: products built on the Agent SDK fall under Anthropic's Commercial Terms; third parties may not offer
-  claude.ai login or rate limits without approval; branding must not imitate Claude Code
+- **Điều khoản**: sản phẩm xây trên Agent SDK chịu Commercial Terms của Anthropic; bên thứ ba không được cung cấp đăng
+  nhập claude.ai hay hạn mức của claude.ai khi chưa được chấp thuận; thương hiệu không được bắt chước Claude Code
   ([Agent SDK overview](https://code.claude.com/docs/en/agent-sdk/overview)).
-- **Disclosure and attribution**: follow your organisation's rules for marking AI-generated commits, comments and
-  messages.
+- **Công bố và ghi nguồn**: tuân theo quy định của tổ chức bạn về việc đánh dấu commit, bình luận và tin nhắn do AI
+  tạo.
 
-## Governance on a platform
+## Quản trị trên một nền tảng
 
-When you serve other people (Chapter 18), governance becomes a product feature:
+Khi bạn phục vụ người khác (chương 18), quản trị trở thành một tính năng sản phẩm:
 
-| Customer needs | Platform provides |
+| Khách hàng cần | Nền tảng cung cấp |
 |---|---|
-| "Who in my team ran what?" | Per-tenant audit log and export |
-| "Our agents may never push to main" | Per-tenant policy rules enforced in hooks and tokens |
-| "Cap our spend" | Tenant budgets (Chapter 10) |
-| "Our data stays in region X / is not retained" | Region and retention options per tenant, honest documentation of what each harness keeps |
-| "Approve before sending" | Approval workflow in the UI |
+| "Ai trong nhóm tôi đã chạy gì?" | Log kiểm toán theo tenant và chức năng xuất |
+| "Agent của chúng tôi không bao giờ được push lên main" | Luật chính sách theo tenant, cưỡng chế trong hook và token |
+| "Giới hạn chi tiêu của chúng tôi" | Ngân sách theo tenant (chương 10) |
+| "Dữ liệu của chúng tôi ở vùng X / không bị lưu giữ" | Tùy chọn vùng và lưu giữ theo tenant, tài liệu trung thực về những gì mỗi harness giữ lại |
+| "Duyệt trước khi gửi" | Quy trình duyệt trong giao diện |
 
-In the car: the dealership does the registration, insurance papers and paperwork for its customers, so they can just
-drive.
+Trong chiếc xe: đại lý lo đăng ký, giấy tờ bảo hiểm và thủ tục cho khách hàng, để họ chỉ việc lái.
 
-## Pitfalls
+## Lỗi thường gặp
 
-- **Rubber-stamp approvals.**
-- **Agents using a person's credentials**, so the audit trail blames a human for an agent's action.
-- **Policy without enforcement.**
-- **No owner** for the agent catalogue: definitions drift and nobody notices.
+- **Duyệt cho có.**
+- **Agent dùng thông tin xác thực của một người**, khiến dấu vết kiểm toán đổ lỗi cho người vì hành động của agent.
+- **Chính sách không có cưỡng chế.**
+- **Không có người phụ trách** danh mục agent: định nghĩa trôi dạt mà không ai để ý.
 
-## To write
-- A worked approval flow in the practice project: draft → review → approve → merge, with the audit records it leaves.
+## Cần viết
+- Một quy trình duyệt cụ thể trong dự án thực hành: nháp → review → duyệt → merge, kèm các bản ghi kiểm toán nó để lại.

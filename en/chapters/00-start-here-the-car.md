@@ -63,6 +63,7 @@ This table is the backbone of the book. Every later chapter refers back to it.
 | Guardrails (all layers) | Brakes, seat belts, speed limiter, lane assist, road barriers, traffic law | 7 |
 | Hooks | Sensors and interlocks wired into the car: "won't start without a seat belt", the event recorder | 8 |
 | Transcript | The dashcam recording | 8, 9 |
+| **OpenTelemetry (OTel)** | The **standard diagnostic port (OBD-II) and signal wiring**: every car exports data in one format, any reader can plug in. It is the wiring, not the screen | 9 |
 | Observability, dashboard | The instrument panel (speed, fuel, warning lights) and, for many cars, fleet tracking | 9 |
 | Cost | The fuel bill | 10 |
 | Reliability | Maintenance, a spare tyre, roadside assistance, and saving the route so a breakdown loses nothing | 11 |
@@ -101,7 +102,9 @@ This table is the backbone of the book. Every later chapter refers back to it.
 
 ![High-level design: manufacturer, dealership, driver's seat](../../assets/agent-architecture-en.png)
 
-The detailed design of the dealership (the platform) is in [Chapter 18](18-agent-platform-architecture.md).
+The picture is a **layered view**: customers (channels), the dealership (your platform), the driver's seat (the agent
+runtime) and the manufacturer (providers). Each layer talks only to the one next to it, through a named interface. The
+detailed design of the dealership is in [Chapter 18](18-agent-platform-architecture.md).
 
 ## The three businesses, and why the book follows them
 

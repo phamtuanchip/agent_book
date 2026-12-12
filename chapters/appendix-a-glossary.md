@@ -1,59 +1,61 @@
-# Appendix A. Glossary (English / Vietnamese / car analogy)
+# Phụ lục A. Thuật ngữ (Anh / Việt / ô tô)
 
-The third column is the picture used throughout the book (Chapter 0).
+Cột thứ ba là hình ảnh dùng xuyên suốt cuốn sách (chương 0). Sách giữ thuật ngữ tiếng Anh khi đó là tên trong sản phẩm
+hoặc trong code; cột thứ hai là cách gọi tiếng Việt.
 
-| Term | Vietnamese | In the car | Meaning |
+| Thuật ngữ | Tiếng Việt | Trong chiếc xe | Nghĩa |
 |---|---|---|---|
-| Agent | Tác tử / agent | A driver in a car on a trip | A model in a loop with tools |
-| Agent loop, turn | Vòng lặp agent, lượt | One look → decide → act cycle | Context → model → tool calls → results → repeat |
-| Model (LLM) | Mô hình ngôn ngữ lớn | The driver | Reads the context and decides what to say or do |
-| Prompt | Lời nhắc / yêu cầu | The trip request | The text sent to the model |
-| System prompt | Lời nhắc hệ thống | The driver's handbook | Standing instructions for a role |
-| Token | Token | Fuel | Unit of text the model reads and writes; unit of billing |
-| Context window | Cửa sổ ngữ cảnh | Field of view and short-term memory | Everything the model sees in one turn |
-| Tool, tool call | Công cụ, lời gọi công cụ | A control or accessory; pressing a pedal | A function the model asks the harness to run |
-| Harness | Khung chạy agent | Engine and drivetrain | The program that runs the loop: context, tools, permissions, hooks, sessions |
-| Claude Agent SDK | Bộ SDK agent của Claude | Rolling chassis | Claude Code's harness as a Python/TypeScript library |
-| Messages API | API Messages | Engine only | Direct model access; you write the loop |
-| Tool Runner | Bộ chạy công cụ | Engine + gearbox | SDK helper that loops over your own tools |
-| Managed Agents | Agent được quản lý (dịch vụ) | Leasing with chauffeur | Anthropic hosts the loop and the sandbox (beta) |
-| Claude Code | Claude Code | The manufacturer's finished car | Anthropic's coding agent (CLI, IDE, web) |
-| Session | Phiên | One trip | One running conversation with its history |
-| Transcript | Bản ghi phiên | Dashcam recording | The saved record of a session |
-| Subagent | Agent con | A second car on an errand | An agent started by another agent, with its own context |
-| Fork | Bản sao agent | A co-driver who heard everything | A subagent that inherits the caller's conversation |
-| Fresh subagent | Agent con mới | A courier with a note | A subagent that starts with only its brief |
-| Brief | Bản giao việc | The courier's note | The instructions handed to a subagent |
-| Orchestrator / agent pool | Bộ điều phối agent | Fleet dispatcher | Runs and coordinates many agents |
-| Workflow | Quy trình cố định | A printed route plan | Model calls along code paths you defined |
-| Guardrail | Rào chắn an toàn | Brakes, seat belts, barriers | A rule or mechanism that prevents unsafe actions |
-| Permission mode | Chế độ cấp quyền | Valet key vs full key | How the harness decides which tool calls need approval |
-| Sandbox | Hộp cát / môi trường cô lập | Fenced test yard | OS or container isolation for what the agent runs |
-| Prompt injection | Tiêm lệnh qua nội dung | A fake road sign | Instructions hidden in content the agent reads |
-| Hook | Hook / móc sự kiện | Sensor or interlock | Code run by the harness on a lifecycle event |
-| Observability | Khả năng quan sát | Instruments and fleet tracking | State, events, traces and metrics about agents |
-| Dashboard | Đồng hồ taplo | Instrument panel | A monitor that shows agents' state; it does not run them |
-| OpenTelemetry (OTel) | OpenTelemetry | Standard telematics | Open standard for traces, metrics and logs |
-| Prompt caching | Bộ nhớ đệm prompt | Season pass for a daily road | Reusing a repeated prefix at lower cost |
-| Compaction | Nén ngữ cảnh | "Trip so far" summary | Summarizing old history when the context is long |
-| Effort | Mức nỗ lực suy luận | How carefully the driver drives | A setting that trades reasoning depth for cost and speed |
-| Budget (turns, USD) | Hạn mức | Fuel card limit, speed limiter | Caps on turns and spend per run |
-| MCP | MCP (giao thức ngữ cảnh mô hình) | Standard socket | Model Context Protocol: a standard way to connect tools and data |
-| Skill | Kỹ năng | Specialist manual in the glovebox | Packaged instructions loaded when relevant |
-| Plugin | Plugin / gói mở rộng | Accessory kit | A bundle of skills, agents, commands, hooks and MCP servers |
-| Memory | Bộ nhớ dài hạn | Logbook | Notes kept across sessions |
-| CLAUDE.md / AGENTS.md | Tệp hướng dẫn dự án | House rules in the glovebox | Standing project instructions loaded into every session |
-| Git worktree | Cây làm việc git | A separate garage bay | A second checkout for parallel, isolated work |
-| Human in the loop | Con người trong vòng lặp | The owner's signature | Human approval before irreversible actions |
-| Governance | Quản trị | Licences, registration, insurance | Policies, audit and accountability for agents |
-| Eval | Bài đánh giá | Test track, inspection | A fixed task set with grading, to measure changes |
-| Trial, grader | Lần chạy thử, bộ chấm | One lap, the judge | One run of an eval task; what scores it |
-| Agent platform | Nền tảng agent | The dealership | A service that runs agents for many users safely, with limits, records and billing |
-| Tenant | Khách thuê / tổ chức khách hàng | A customer account | An isolated customer of a platform |
-| Dispatcher | Bộ điều phối công việc | Booking desk | Validates, budgets, queues and runs jobs |
-| Runner (adapter) | Bộ chạy (bộ chuyển đổi) | Workshop bay | Runs one agent on one job through one harness |
-| Ledger | Sổ cái | Logbook and accounts | Jobs, events, costs and audit records |
-| Credential proxy | Proxy cấp thông tin xác thực | Key cabinet | Adds secrets to outbound requests so agents never hold them |
-| Independent platform | Nền tảng độc lập | Multi-brand dealer | A platform whose contracts and records do not depend on one vendor |
-| Manufacturer (vendor) | Hãng sản xuất | Car maker | The model and harness provider (Anthropic, others) |
-| A2A | Giao thức agent-với-agent | Dealers phoning each other | An open protocol for agents to talk across systems |
+| Agent | Tác tử / agent | Tài xế trong xe đang đi một chuyến | Một model chạy trong vòng lặp có công cụ |
+| Agent loop, turn | Vòng lặp agent, lượt | Một chu kỳ nhìn → quyết định → hành động | Ngữ cảnh → model → tool call → kết quả → lặp lại |
+| Model (LLM) | Mô hình ngôn ngữ lớn | Tài xế | Đọc ngữ cảnh và quyết định nói hay làm gì |
+| Prompt | Lời nhắc / yêu cầu | Yêu cầu chuyến đi | Văn bản gửi cho model |
+| System prompt | Lời nhắc hệ thống | Sổ tay tài xế | Chỉ dẫn thường trực cho một vai trò |
+| Token | Token | Nhiên liệu | Đơn vị văn bản model đọc và viết; đơn vị tính tiền |
+| Context window | Cửa sổ ngữ cảnh | Tầm nhìn và trí nhớ ngắn hạn | Mọi thứ model thấy trong một lượt |
+| Tool, tool call | Công cụ, lời gọi công cụ | Bộ điều khiển hay phụ kiện; đạp một bàn đạp | Một hàm model yêu cầu harness chạy |
+| Harness | Khung chạy agent | Động cơ và hệ truyền động | Chương trình chạy vòng lặp: ngữ cảnh, công cụ, quyền, hook, session |
+| Claude Agent SDK | Bộ SDK agent của Claude | Khung gầm chạy được | Harness của Claude Code dưới dạng thư viện Python/TypeScript |
+| Messages API | API Messages | Riêng động cơ | Truy cập model trực tiếp; bạn tự viết vòng lặp |
+| Tool Runner | Bộ chạy công cụ | Động cơ + hộp số | Tiện ích trong SDK lặp qua các công cụ của bạn |
+| Managed Agents | Agent được quản lý (dịch vụ) | Thuê xe kèm tài xế | Anthropic host vòng lặp và sandbox (beta) |
+| Claude Code | Claude Code | Xe hoàn chỉnh của hãng | Agent lập trình của Anthropic (CLI, IDE, web) |
+| Session | Phiên | Một chuyến đi | Một cuộc hội thoại đang chạy kèm lịch sử |
+| Transcript | Bản ghi phiên | Đoạn ghi camera hành trình | Bản lưu của một session |
+| Subagent | Agent con | Chiếc xe thứ hai đi làm việc vặt | Agent được agent khác khởi động, có ngữ cảnh riêng |
+| Fork | Bản sao agent | Người phụ lái đã nghe hết | Subagent thừa hưởng hội thoại của bên gọi |
+| Fresh subagent | Agent con mới | Người giao hàng cầm mảnh giấy | Subagent bắt đầu chỉ với bản giao việc |
+| Brief | Bản giao việc | Mảnh giấy của người giao hàng | Chỉ dẫn đưa cho một subagent |
+| Orchestrator / agent pool | Bộ điều phối agent | Người điều phối đội xe | Chạy và phối hợp nhiều agent |
+| Workflow | Quy trình cố định | Lộ trình in sẵn | Các lần gọi model theo đường code bạn định sẵn |
+| Guardrail | Rào chắn an toàn | Phanh, dây an toàn, dải phân cách | Luật hay cơ chế ngăn hành động không an toàn |
+| Permission mode | Chế độ cấp quyền | Chìa khóa người giữ xe vs chìa khóa đầy đủ | Cách harness quyết định lời gọi nào cần duyệt |
+| Sandbox | Hộp cát / môi trường cô lập | Bãi thử có rào | Cô lập bằng hệ điều hành hoặc container cho những gì agent chạy |
+| Prompt injection | Tiêm lệnh qua nội dung | Biển báo giả | Chỉ dẫn giấu trong nội dung agent đọc |
+| Hook | Hook / móc sự kiện | Cảm biến hay khóa liên động | Code harness chạy ở một sự kiện vòng đời |
+| Observability | Khả năng quan sát | Đồng hồ đo và theo dõi đội xe | Trạng thái, sự kiện, vết và số liệu về agent |
+| Dashboard | Bảng đồng hồ (táp-lô) | Táp-lô | Màn hình hiển thị trạng thái agent; nó không chạy agent |
+| OpenTelemetry (OTel) | OpenTelemetry | Cổng chẩn đoán chuẩn OBD-II và bó dây tín hiệu | Chuẩn mở để phát và chuyển trace, metric, log; không phải màn hình, không phải bộ điều phối |
+| Prompt caching | Bộ nhớ đệm prompt | Vé tháng cho con đường hằng ngày | Dùng lại phần đầu lặp lại với chi phí thấp hơn |
+| Compaction | Nén ngữ cảnh | Bản tóm tắt "chặng đã đi" | Tóm tắt lịch sử cũ khi ngữ cảnh dài |
+| Effort | Mức nỗ lực suy luận | Tài xế lái cẩn thận đến đâu | Thiết lập đánh đổi độ sâu suy luận lấy chi phí và tốc độ |
+| Budget (turns, USD) | Hạn mức | Hạn mức thẻ xăng, bộ giới hạn tốc độ | Trần số lượt và chi tiêu cho mỗi lần chạy |
+| MCP | MCP (giao thức ngữ cảnh mô hình) | Ổ cắm chuẩn | Model Context Protocol: cách chuẩn để kết nối công cụ và dữ liệu |
+| Skill | Kỹ năng | Sách chuyên đề trong hộc găng tay | Chỉ dẫn đóng gói, nạp khi liên quan |
+| Plugin | Plugin / gói mở rộng | Bộ phụ kiện | Gói gồm skill, agent, command, hook và MCP server |
+| Memory | Bộ nhớ dài hạn | Sổ nhật ký | Ghi chú giữ qua các session |
+| CLAUDE.md / AGENTS.md | Tệp hướng dẫn dự án | Nội quy trong hộc găng tay | Chỉ dẫn dự án thường trực nạp vào mọi session |
+| Git worktree | Cây làm việc git | Khoang riêng trong gara | Bản checkout thứ hai cho việc song song, cô lập |
+| Human in the loop | Con người trong vòng lặp | Chữ ký của chủ xe | Người duyệt trước hành động không đảo ngược được |
+| Governance | Quản trị | Bằng lái, đăng ký, bảo hiểm | Chính sách, kiểm toán và trách nhiệm với agent |
+| Eval | Bài đánh giá | Đường thử, đăng kiểm | Tập việc cố định có chấm điểm, để đo thay đổi |
+| Trial, grader | Lần chạy thử, bộ chấm | Một vòng chạy, giám khảo | Một lần chạy một task eval; thứ chấm điểm nó |
+| Agent platform | Nền tảng agent | Đại lý ô tô | Dịch vụ chạy agent cho nhiều người dùng một cách an toàn, có giới hạn, sổ sách và hóa đơn |
+| Tenant | Khách thuê / tổ chức khách hàng | Một tài khoản khách hàng | Một khách hàng được cô lập của nền tảng |
+| Dispatcher | Bộ điều phối công việc | Quầy đặt chỗ | Kiểm tra, áp ngân sách, xếp hàng và chạy job |
+| Runner (adapter) | Bộ chạy (bộ chuyển đổi) | Khoang xưởng | Chạy một agent cho một job qua một harness |
+| Ledger | Sổ cái | Sổ nhật ký và kế toán | Bản ghi job, sự kiện, chi phí và kiểm toán |
+| Credential proxy | Proxy cấp thông tin xác thực | Tủ chìa khóa | Gắn khóa bí mật vào yêu cầu đi ra để agent không bao giờ giữ chúng |
+| Trust zone | Vùng tin cậy | Khu vực có hàng rào trong đại lý | Nhóm thành phần có cùng mức tin cậy, cũng là ranh giới triển khai |
+| Independent platform | Nền tảng độc lập | Đại lý đa thương hiệu | Nền tảng có hợp đồng và sổ sách không phụ thuộc một hãng |
+| Manufacturer (vendor) | Hãng sản xuất | Nhà sản xuất ô tô | Nhà cung cấp model và harness (Anthropic và các hãng khác) |
+| A2A | Giao thức agent-với-agent | Các đại lý gọi điện cho nhau | Giao thức mở để agent nói chuyện giữa các hệ thống |

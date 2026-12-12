@@ -1,222 +1,216 @@
-# 18. Designing an independent agent platform
+# 18. Thiết kế nền tảng agent độc lập
 
-**Status:** Draft · **Goal:** the reader can draw the architecture of an agent platform that serves many users, explain
-every component with the dealership picture, and keep the platform independent of any single vendor.
+**Trạng thái:** Nháp · **Mục tiêu:** người đọc vẽ được kiến trúc của một nền tảng agent phục vụ nhiều người dùng, giải
+thích được mọi thành phần bằng hình ảnh đại lý ô tô, và giữ nền tảng độc lập với bất kỳ hãng nào.
 
-> **In the car.** Anthropic is the manufacturer: it builds engines (models) and chassis (the Agent SDK), runs a leasing
-> service (Managed Agents) and sells its own car (Claude Code). An **agent platform** is the **dealership**: it has a
-> showroom of vehicles, a sales desk that books trips, a registration office, a service centre with workshop bays,
-> parts suppliers, a fleet desk with a map of every car, an accounts office, and an inspection lane. An **independent**
-> dealership sells and services more than one brand, and the customer's contract is with the dealer.
+> **Trong chiếc xe.** Anthropic là hãng sản xuất: làm động cơ (model) và khung gầm (Agent SDK), có dịch vụ cho thuê
+> (Managed Agents) và bán xe của chính hãng (Claude Code). Một **nền tảng agent** là **đại lý**: có phòng trưng bày xe,
+> quầy bán hàng nhận đặt chuyến, phòng đăng ký, xưởng dịch vụ với các khoang sửa chữa, nhà cung cấp phụ tùng, bàn điều
+> phối đội xe với bản đồ mọi chiếc xe, phòng kế toán, và làn đăng kiểm. Một đại lý **độc lập** bán và bảo dưỡng nhiều
+> thương hiệu, và khách hàng ký hợp đồng với đại lý.
 
-## What "agent platform" means here
+## "Nền tảng agent" ở đây nghĩa là gì
 
-A service that lets **other people** (your users, teams or customers) run agents for their tasks, safely, with limits,
-records and a bill, without each of them building a harness. Examples: an internal "agents for every team" service, a
-product feature ("fix this failing build"), a support assistant with tools, a research service.
+Một dịch vụ cho phép **người khác** (người dùng, nhóm hay khách hàng của bạn) chạy agent cho công việc của họ, an toàn,
+có giới hạn, có sổ sách và hóa đơn, mà không phải ai cũng tự xây harness. Ví dụ: một dịch vụ nội bộ "agent cho mọi
+nhóm", một tính năng sản phẩm ("sửa build đang lỗi này"), một trợ lý hỗ trợ khách hàng có công cụ, một dịch vụ nghiên
+cứu.
 
-What it is **not**: a new model, or a new harness from scratch. Those are the manufacturer's business. The dealership
-buys engines and chassis and adds everything around them.
+Nó **không phải**: một model mới, hay một harness mới viết từ đầu. Đó là việc của hãng sản xuất. Đại lý mua động cơ và
+khung gầm rồi thêm mọi thứ xung quanh.
 
-**Independent** means three things:
+**Độc lập** nghĩa là ba điều:
 
-1. **Your contracts**: your API, job model, event schema and agent specs do not expose one vendor's types.
-2. **Your records**: jobs, events, costs, transcripts and artifacts are stored by you, in open formats.
-3. **Replaceable engines**: a new harness or model provider is one adapter, not a rewrite.
+1. **Hợp đồng của bạn**: API, mô hình job, schema sự kiện và đặc tả agent của bạn không để lộ kiểu dữ liệu của một hãng.
+2. **Sổ sách của bạn**: job, sự kiện, chi phí, bản ghi và artifact do bạn lưu, theo định dạng mở.
+3. **Động cơ thay được**: một harness hay nhà cung cấp model mới là một bộ chuyển đổi, không phải viết lại.
 
-Independence does not mean using no vendor. It means you can change your mind.
+Độc lập không có nghĩa là không dùng hãng nào. Nó nghĩa là bạn có thể đổi ý.
 
-## The dealership map
+## Bản đồ đại lý
 
-| Platform component | Dealership | Responsibility | Built from |
+| Thành phần nền tảng | Đại lý | Trách nhiệm | Xây từ |
 |---|---|---|---|
-| **Gateway** (API + UI) | Front desk | Authenticate users, map them to tenants, accept jobs, show results | An identity proxy or OAuth; your web app |
-| **Catalogue** | Showroom | Versioned agent specs: prompt, tools, model, limits; skills; who may use which | Files in git (Chapter 14) |
-| **Dispatcher** | Sales and booking desk | Validate a job, check budgets and quotas, queue it, choose a bay, retry, cancel | A queue + workers (Chapter 19) |
-| **Runners** | Workshop bays | Run one agent on one job in one sandbox through a harness adapter | Agent SDK in containers; Managed Agents; the Messages API |
-| **Sandboxes** | The bays' walls | Isolated filesystem, CPU/RAM limits, egress allowlist | Containers, gVisor, Firecracker, a sandbox provider |
-| **Tool gateway** | Parts and accessories counter | MCP servers for company systems, with per-tenant authorization | MCP servers (Chapter 6) |
-| **Credential proxy** | Key cabinet | Inject secrets into outbound requests; agents never hold them | An egress proxy with secret lookup |
-| **Policy engine** | Rule book + interlocks | Tool allowlists, PreToolUse rules, approval requirements, per tenant | Hooks + permission options (Chapters 7, 8) |
-| **Ledger** | Logbook and accounts | Jobs, events, costs, budgets, audit | A database + an event log (Chapter 9) |
-| **Session and artifact store** | Records room | Transcripts (resume, audit), outputs (patches, reports) | `SessionStore` adapter, object storage, git |
-| **Observability** | Fleet map and instrument panel | Live state, traces, metrics, alerts | OpenTelemetry + your dashboard |
-| **Eval lane** | Inspection lane | Guardrail and agent evals before release (Chapter 12) | CI jobs |
-| **Admin** | Manager's office | Tenants, budgets, kill switch, catalogue approval | Your admin UI |
+| **Gateway** (API + giao diện) | Quầy lễ tân | Xác thực người dùng, gắn họ với tenant, nhận job, hiển thị kết quả | Identity proxy hoặc OAuth; ứng dụng web của bạn |
+| **Danh mục (catalogue)** | Phòng trưng bày | Đặc tả agent có phiên bản: prompt, công cụ, model, giới hạn; skill; ai được dùng cái gì | File trong git (chương 14) |
+| **Bộ điều phối (dispatcher)** | Quầy bán hàng và đặt chỗ | Kiểm tra job, kiểm tra ngân sách và quota, xếp hàng, chọn khoang, thử lại, hủy | Hàng đợi + worker (chương 19) |
+| **Runner** | Các khoang xưởng | Chạy một agent cho một job trong một sandbox qua một bộ chuyển đổi harness | Agent SDK trong container; Managed Agents; Messages API |
+| **Sandbox** | Tường ngăn các khoang | Hệ thống file cô lập, giới hạn CPU/RAM, allowlist mạng ra | Container, gVisor, Firecracker, nhà cung cấp sandbox |
+| **Cổng công cụ** | Quầy phụ tùng và phụ kiện | MCP server cho các hệ thống của công ty, phân quyền theo tenant | MCP server (chương 6) |
+| **Proxy thông tin xác thực** | Tủ chìa khóa | Gắn khóa bí mật vào yêu cầu đi ra; agent không bao giờ giữ chúng | Proxy mạng ra có tra cứu khóa |
+| **Bộ chính sách** | Quy chế + khóa liên động | Allowlist công cụ, luật PreToolUse, yêu cầu duyệt, theo tenant | Hook + tùy chọn quyền (chương 7, 8) |
+| **Sổ cái (ledger)** | Sổ nhật ký và kế toán | Job, sự kiện, chi phí, ngân sách, kiểm toán | Cơ sở dữ liệu + log sự kiện (chương 9) |
+| **Kho session và artifact** | Phòng lưu hồ sơ | Bản ghi (tiếp tục, kiểm toán), kết quả (bản vá, báo cáo) | Bộ chuyển đổi `SessionStore`, object storage, git |
+| **Quan sát** | Bản đồ đội xe và táp-lô | Trạng thái trực tiếp, vết, số liệu, cảnh báo | OpenTelemetry + dashboard của bạn |
+| **Làn eval** | Làn đăng kiểm | Eval guardrail và eval agent trước khi phát hành (chương 12) | Job CI |
+| **Quản trị (admin)** | Văn phòng giám đốc | Tenant, ngân sách, nút dừng khẩn, duyệt danh mục | Giao diện quản trị của bạn |
 
-```text
-                    ┌──────────────── Gateway (front desk) ─────────────────┐
- users / apps ────▶ │ auth → tenant → job API / UI / webhooks               │
-                    └──────────────┬─────────────────────────▲──────────────┘
-                                   │ submit                  │ status, results
-                    ┌──────────────▼──────────┐     ┌────────┴────────┐
- catalogue (git) ──▶│ Dispatcher (booking)    │────▶│ Ledger          │◀── dashboards, alerts
-                    │ budget · quota · queue  │     │ jobs · events · │
-                    └──────────────┬──────────┘     │ costs · audit   │
-                                   │ run job        └────────▲────────┘
-                ┌──────────────────▼───────────────────┐     │ events
-                │ Runner adapters (workshop bays)      │─────┘
-                │  ClaudeSDKRunner │ ManagedAgentsRunner │ MessagesRunner │ OtherVendorRunner
-                └───────┬─────────────────────┬────────┘
-                        │ inside a sandbox    │ tools via MCP, secrets via proxy
-                 ┌──────▼──────┐       ┌──────▼──────────────┐
-                 │ Agent SDK / │       │ Tool gateway (MCP)  │──▶ company systems
-                 │ harness     │       │ Credential proxy    │──▶ internet (allowlist)
-                 └──────┬──────┘       └─────────────────────┘
-                        ▼
-                 model provider API (the manufacturer's engine)
-```
+### Kiến trúc tổng quan (góc nhìn phân tầng)
 
-### Detailed design
+![Kiến trúc tổng quan: kênh sử dụng, nền tảng, môi trường chạy agent, nhà cung cấp](../assets/agent-architecture.png)
 
-The same platform with its trust boundaries, the modules of [`code/garage`](https://github.com/phamtuanchip/agent_book/tree/main/code/garage)
-and the nine steps of one job (described in "Request flow" below):
+Bốn tầng, phụ thuộc chỉ đi xuống: **kênh sử dụng** → **nền tảng** (phần bạn xây) → **môi trường chạy agent**
+(runner + harness) → **nhà cung cấp**. Mỗi ranh giới là một giao diện có tên: HTTPS/SSE ở trên, giao diện `Runner` ở
+giữa, Messages API · MCP · OpenTelemetry ở dưới. Tầng nền tảng không bao giờ gọi tên một hãng; chỉ các runner làm vậy.
 
-![Detailed design of an independent agent platform](../assets/platform-detail.png)
+### Thiết kế chi tiết (góc nhìn thành phần và triển khai)
 
-Four trust boundaries: the **edge** (identity proxy and gateway), the **platform core** (no model calls, no
-untrusted code), the **worker host** with a **sandbox per job** (runs untrusted work, holds no secrets), and
-**egress** (every outbound call goes through a proxy that adds credentials and enforces allowlists).
+![Thiết kế chi tiết của nền tảng agent độc lập](../assets/platform-detail.png)
 
-## The contracts that keep you independent
+Sơ đồ chi tiết chia thành phần theo **vùng tin cậy**, cũng là ranh giới triển khai:
 
-Everything above the runner adapters speaks **your** types. A minimal set, as in
+| Vùng | Chứa | Luật |
+|---|---|---|
+| **Biên** | Nhà cung cấp định danh, API Gateway, giao diện web, dịch vụ thông báo | Công khai, không giữ trạng thái; mọi yêu cầu được gắn tenant ở đây |
+| **Mặt phẳng điều khiển** | Danh mục, bộ chính sách, bộ điều phối, hạn mức, quản trị, dịch vụ eval | Không gọi model, không chạy code lạ; nhân bản ngang được |
+| **Tầng worker** | Tiến trình worker; **sandbox mỗi job** gồm runner, harness, hook, công cụ cục bộ, thư mục làm việc | Chạy việc không tin cậy; không giữ khóa bí mật; nói chuyện với mặt phẳng điều khiển chỉ qua hàng đợi và sổ cái |
+| **Mạng ra** | Proxy mạng ra + khóa, kho khóa bí mật, cổng công cụ MCP | Lối ra duy nhất; allowlist host; gắn thông tin xác thực |
+| **Tầng dữ liệu** | Hàng đợi, sổ cái, kho session, kho artifact, kho cấu hình, hệ thống quan sát | Nguồn sự thật; sao lưu; phân vùng theo tenant |
+
+Chữ vàng trên sơ đồ là module tương ứng trong [`code/garage`](https://github.com/phamtuanchip/agent_book/tree/main/code/garage).
+Mã nguồn sơ đồ là `assets/platform-detail.html` (một file, hai ngôn ngữ).
+
+## Các hợp đồng giữ cho bạn độc lập
+
+Mọi thứ phía trên các runner đều nói bằng kiểu dữ liệu **của bạn**. Một bộ tối thiểu, như trong
 [`code/garage/contracts.py`](../code/garage/contracts.py):
 
 ```python
 @dataclass(frozen=True)
-class AgentSpec:            # a vehicle in the showroom
+class AgentSpec:            # một chiếc xe trong phòng trưng bày
     name: str
     description: str
     prompt: str
-    tools: tuple[str, ...]  # platform tool names, mapped by each adapter
+    tools: tuple[str, ...]  # tên công cụ của nền tảng, mỗi bộ chuyển đổi tự ánh xạ
     model: str
     max_turns: int
     max_budget_usd: float
     effort: str
 
 @dataclass
-class Job:                  # a booked trip
+class Job:                  # một chuyến đã đặt
     id: str; tenant: str; agent: str; prompt: str; status: str
 
 @dataclass
-class RunResult:            # what the bay hands back
+class RunResult:            # những gì khoang xưởng trả về
     ok: bool; text: str; cost_usd: float; turns: int; session_id: str | None; error: str | None
 
-class Runner(Protocol):     # any workshop bay
+class Runner(Protocol):     # bất kỳ khoang xưởng nào
     async def run(self, spec: AgentSpec, prompt: str, workdir: str, emit) -> RunResult: ...
 ```
 
-Rules for these contracts:
+Luật cho các hợp đồng này:
 
-- **No vendor imports** in the core. The Claude Agent SDK is imported only inside `ClaudeSDKRunner`.
-- **Platform tool names** (`Read`, `Bash`, `orders.lookup`) are mapped to each harness's names by the adapter.
-- **Events** use your schema (Chapter 9); adapters translate harness messages and hooks into it.
-- **Model names** live in agent specs and are validated against what each adapter supports.
+- **Không import thư viện của hãng** trong phần lõi. Claude Agent SDK chỉ được import bên trong `ClaudeSDKRunner`.
+- **Tên công cụ của nền tảng** (`Read`, `Bash`, `orders.lookup`) được bộ chuyển đổi ánh xạ sang tên của từng harness.
+- **Sự kiện** dùng schema của bạn (chương 9); bộ chuyển đổi dịch message và hook của harness sang đó.
+- **Tên model** nằm trong đặc tả agent và được kiểm tra theo những gì mỗi bộ chuyển đổi hỗ trợ.
 
-## Portable formats
+## Định dạng mang đi được
 
-| Concern | Portable choice | Why |
+| Mối quan tâm | Lựa chọn mang đi được | Vì sao |
 |---|---|---|
-| Tools | **MCP** | Supported by Claude, OpenAI, GitHub Copilot and Google agents (Chapter 17) |
-| Project instructions | **AGENTS.md** plus a thin vendor file (CLAUDE.md can point to it) | Converging standard across vendors (Chapter 17) |
-| Telemetry | **OpenTelemetry** | Every major agent stack exports it or can |
-| Events and audit | Your JSON schema, append-only | You own the history |
-| Agent specs | Your JSON/YAML, rendered per adapter | One catalogue, many engines |
-| Outputs | Git branches, files, plain reports | Useful whatever produced them |
-| Agent-to-agent across organisations | Watch **A2A** (Chapter 17) | Not yet supported by Claude's tools |
+| Công cụ | **MCP** | Agent của Claude, OpenAI, GitHub Copilot và Google đều hỗ trợ (chương 17) |
+| Chỉ dẫn dự án | **AGENTS.md** cộng một file mỏng riêng cho hãng (CLAUDE.md có thể trỏ tới nó) | Chuẩn đang hội tụ giữa các hãng (chương 17) |
+| Số liệu quan sát | **OpenTelemetry** | Mọi bộ agent lớn đều xuất hoặc xuất được |
+| Sự kiện và kiểm toán | Schema JSON của bạn, chỉ ghi thêm | Bạn sở hữu lịch sử |
+| Đặc tả agent | JSON/YAML của bạn, dựng lại cho từng bộ chuyển đổi | Một danh mục, nhiều động cơ |
+| Kết quả | Nhánh git, file, báo cáo thuần văn bản | Dùng được bất kể ai làm ra |
+| Agent nói chuyện với agent giữa các tổ chức | Theo dõi **A2A** (chương 17) | Công cụ của Claude chưa hỗ trợ |
 
-## Choosing the bays (runners)
+## Chọn khoang xưởng (runner)
 
-| Runner | Pros | Cons | Use for |
+| Runner | Ưu | Nhược | Dùng cho |
 |---|---|---|---|
-| **Claude Agent SDK** in your containers | Full Claude Code harness; your network, your data; hooks in your process | You host sandboxes, scale, patch | The default bay for coding, files and shell work |
-| **Managed Agents** (beta) | No sandbox to run; stored versioned agents; schedules; multi-agent | Beta; stateful on the vendor side (retention); fewer knobs | Teams that do not want to host sandboxes; long async jobs |
-| **Messages API** loop | Smallest dependency; every turn visible | You write tools and context management | Narrow assistants with your own tools only |
-| **Another vendor's SDK** | Second source; specific strengths | Different semantics for permissions, hooks, costs | Independence, specific tasks (Chapter 17) |
+| **Claude Agent SDK** trong container của bạn | Toàn bộ harness Claude Code; mạng của bạn, dữ liệu của bạn; hook chạy trong tiến trình của bạn | Bạn phải host sandbox, co giãn, vá lỗi | Khoang mặc định cho việc code, file và shell |
+| **Managed Agents** (beta) | Không phải chạy sandbox; agent được lưu có phiên bản; lịch chạy; nhiều agent | Beta; có trạng thái phía hãng (lưu giữ dữ liệu); ít nút chỉnh hơn | Nhóm không muốn host sandbox; job bất đồng bộ dài |
+| Vòng lặp **Messages API** | Phụ thuộc ít nhất; thấy từng lượt | Bạn tự viết công cụ và quản lý ngữ cảnh | Trợ lý hẹp chỉ dùng công cụ của riêng bạn |
+| **SDK của hãng khác** | Nguồn thứ hai; điểm mạnh riêng | Ngữ nghĩa khác về quyền, hook, chi phí | Độc lập, việc đặc thù (chương 17) |
 
-The dispatcher picks a runner per agent spec (a `runner` field) or per tenant (data-residency rules).
+Bộ điều phối chọn runner theo đặc tả agent (một trường `runner`) hoặc theo tenant (luật về nơi lưu dữ liệu).
 
-## Session patterns (from the SDK hosting guide)
+## Các mẫu session (từ hướng dẫn hosting của SDK)
 
-The Agent SDK runs one `claude` subprocess per session, which owns a shell, a working directory and transcript files.
-The [hosting guide](https://code.claude.com/docs/en/agent-sdk/hosting) names four patterns:
+Agent SDK chạy một tiến trình con `claude` cho mỗi session, sở hữu một shell, một thư mục làm việc và các file bản ghi.
+[Hướng dẫn hosting](https://code.claude.com/docs/en/agent-sdk/hosting) nêu bốn mẫu:
 
-| Pattern | Container lifetime | Use for | In the car |
+| Mẫu | Vòng đời container | Dùng cho | Trong chiếc xe |
 |---|---|---|---|
-| **Ephemeral** | One container per job, destroyed after | One-off tasks: fix a bug, extract data | A rental returned after one trip |
-| **Long-running** | Persistent containers holding many sessions | Chat bots, inbox agents, high-volume streams | A taxi rank with drivers waiting |
-| **Hybrid** | Ephemeral containers that resume from a `SessionStore` | Work that pauses for hours or days | A car returned between trips, with the logbook kept at the office |
-| **Multi-agent container** | Several SDK processes in one container | Closely collaborating agents | A convoy sharing one depot |
+| **Dùng một lần** (ephemeral) | Mỗi job một container, xong thì hủy | Việc đơn lẻ: sửa một lỗi, trích xuất dữ liệu | Xe thuê trả lại sau một chuyến |
+| **Chạy lâu** (long-running) | Container thường trực chứa nhiều session | Chatbot, agent xử lý hộp thư, luồng việc lớn | Bến taxi có tài xế chờ sẵn |
+| **Lai** (hybrid) | Container dùng một lần, tiếp tục từ `SessionStore` | Việc tạm dừng hàng giờ hay hàng ngày | Xe trả lại giữa các chuyến, sổ nhật ký giữ ở văn phòng |
+| **Container nhiều agent** | Nhiều tiến trình SDK trong một container | Các agent cộng tác chặt chẽ | Một đoàn xe dùng chung một bãi |
 
-Starting resources from the guide: about **1 GiB RAM, 5 GiB disk and 1 CPU per agent**, then measure peak memory for
-your session lengths: `agents per host = (host RAM − overhead) / per-session RAM ceiling`. For long-running sessions,
-pin each session to one container with consistent hashing on the session ID.
+Tài nguyên khởi điểm theo hướng dẫn: khoảng **1 GiB RAM, 5 GiB đĩa và 1 CPU cho mỗi agent**, sau đó đo bộ nhớ đỉnh
+với độ dài session của bạn: `số agent mỗi máy = (RAM máy − phần dành cho hệ thống) / trần RAM mỗi session`. Với session
+chạy lâu, ghim mỗi session vào một container bằng consistent hashing theo session ID.
 
-## Multi-tenancy: separate customers, separate keys
+## Đa tenant: khách riêng, chìa khóa riêng
 
-Every tenant must be isolated from every other on each layer:
+Mỗi tenant phải được cô lập với mọi tenant khác ở từng lớp:
 
-| Layer | Isolation |
+| Lớp | Cô lập |
 |---|---|
-| Identity | Tenant from the authenticated user, never from the prompt or the model's output |
-| Files | A working directory per job; a container per job or per tenant |
-| Harness settings | `setting_sources=[]`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`, a per-tenant `CLAUDE_CONFIG_DIR` ([hosting](https://code.claude.com/docs/en/agent-sdk/hosting)) |
-| Sessions | Per-tenant `SessionStore` prefix |
-| Network | Per-tenant egress rules at the proxy |
-| Tools | MCP servers check the tenant on every call |
-| Secrets | Per-tenant credentials injected by the proxy |
-| Budgets and quotas | Per tenant in the ledger |
-| Data | Retention and region per tenant; what each runner keeps where |
+| Danh tính | Tenant lấy từ người dùng đã xác thực, không bao giờ từ prompt hay output của model |
+| File | Thư mục làm việc riêng cho mỗi job; container riêng cho mỗi job hoặc mỗi tenant |
+| Cấu hình harness | `setting_sources=[]`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`, `CLAUDE_CONFIG_DIR` riêng cho mỗi tenant ([hosting](https://code.claude.com/docs/en/agent-sdk/hosting)) |
+| Session | Tiền tố `SessionStore` riêng cho mỗi tenant |
+| Mạng | Luật mạng ra riêng cho mỗi tenant ở proxy |
+| Công cụ | MCP server kiểm tra tenant ở mọi lời gọi |
+| Khóa bí mật | Thông tin xác thực riêng cho mỗi tenant do proxy gắn vào |
+| Ngân sách và quota | Theo tenant trong sổ cái |
+| Dữ liệu | Lưu giữ và vùng theo tenant; mỗi runner giữ gì ở đâu |
 
-## Request flow: one job end to end
+## Một job từ đầu đến cuối
 
-1. A user calls `POST /jobs {agent: "fixer", input: …}`; the gateway authenticates and attaches the tenant.
-2. The dispatcher loads the `fixer` spec (version recorded), checks that the tenant may use it, checks quota and
-   budget (worst case = the spec's `max_budget_usd`), writes `job.queued`.
-3. A worker takes the job when a slot is free, prepares a working directory (a git checkout of the tenant's repo, on a
-   new branch), and calls the runner.
-4. The runner starts the harness in a sandbox with the spec's tools, limits and the policy hook. Every tool call
-   becomes an event; blocked calls become `tool.blocked`.
-5. The agent finishes (or hits a limit). The runner returns a `RunResult`; the dispatcher records cost and status and
-   stores artifacts (the branch, a report).
-6. The gateway notifies the user; anything irreversible (merge) waits for the user's approval (Chapter 14).
+Phần này mô tả hành vi theo thời gian; hai sơ đồ ở trên mô tả cấu trúc.
 
-## Build or buy, per component
+1. Người dùng gọi `POST /jobs {agent: "fixer", input: …}`; gateway xác thực và gắn tenant.
+2. Bộ điều phối nạp đặc tả `fixer` (ghi lại phiên bản), kiểm tra tenant có được dùng không, kiểm tra quota và ngân sách
+   (trường hợp xấu nhất = `max_budget_usd` của đặc tả), ghi `job.queued`.
+3. Một worker nhận job khi có chỗ trống, chuẩn bị thư mục làm việc (bản checkout git repo của tenant, trên một nhánh
+   mới), và gọi runner.
+4. Runner khởi động harness trong sandbox với công cụ, giới hạn của đặc tả và hook chính sách. Mỗi tool call thành một
+   sự kiện; lời gọi bị chặn thành `tool.blocked`.
+5. Agent hoàn thành (hoặc chạm giới hạn). Runner trả về `RunResult`; bộ điều phối ghi chi phí và trạng thái, và lưu
+   artifact (nhánh, báo cáo).
+6. Gateway thông báo cho người dùng; mọi việc không đảo ngược được (merge) chờ người dùng duyệt (chương 14).
 
-| Component | Usually buy/use | Usually build |
+## Mua hay tự xây, theo từng thành phần
+
+| Thành phần | Thường mua/dùng sẵn | Thường tự xây |
 |---|---|---|
-| Model | Provider API | — |
-| Harness | Agent SDK / Managed Agents | Only a thin adapter |
-| Sandbox | Containers, a sandbox provider | Configuration |
-| Identity | Your existing identity provider / proxy | Tenant mapping |
-| Dispatcher, ledger, catalogue, policy | — | **Yes**: this is your product |
-| Observability backend | An OpenTelemetry stack | Your dashboards and alerts |
-| Tool gateway | MCP SDKs | The MCP servers for your systems |
+| Model | API của nhà cung cấp | — |
+| Harness | Agent SDK / Managed Agents | Chỉ một bộ chuyển đổi mỏng |
+| Sandbox | Container, nhà cung cấp sandbox | Cấu hình |
+| Danh tính | Nhà cung cấp định danh / proxy sẵn có | Ánh xạ tenant |
+| Bộ điều phối, sổ cái, danh mục, chính sách | — | **Có**: đây là sản phẩm của bạn |
+| Hệ thống quan sát | Một bộ OpenTelemetry | Dashboard và cảnh báo của bạn |
+| Cổng công cụ | SDK của MCP | Các MCP server cho hệ thống của bạn |
 
-The things you build are exactly the things that make you independent: contracts, records, policy and the customer
-relationship.
+Những thứ bạn tự xây chính là những thứ làm bạn độc lập: hợp đồng, sổ sách, chính sách và quan hệ với khách hàng.
 
-## An exit plan
+## Kế hoạch rút lui
 
-Write it while things are good:
+Hãy viết nó khi mọi thứ còn đang tốt:
 
-- Which runner adapters exist, and which agents run on each?
-- Can every agent spec be rendered for a second runner? Which features (hooks, subagents) have no equivalent there?
-- Are transcripts and artifacts readable without the vendor?
-- What does a model retirement or a price change cost you, and how long does the switch take (re-run the evals,
-  Chapter 12)?
+- Có những bộ chuyển đổi runner nào, và agent nào chạy trên cái nào?
+- Mỗi đặc tả agent có dựng lại được cho một runner thứ hai không? Tính năng nào (hook, subagent) không có tương đương ở
+  đó?
+- Bản ghi và artifact có đọc được mà không cần hãng không?
+- Một lần model ngừng hỗ trợ hay một lần đổi giá làm bạn tốn bao nhiêu, và chuyển đổi mất bao lâu (chạy lại evals,
+  chương 12)?
 
-## Pitfalls
+## Lỗi thường gặp
 
-- **Leaking vendor types into your API**: every client then depends on the vendor.
-- **The model chooses the tenant, repository or account** from text. Bind them from the authenticated request.
-- **One giant shared container** with shared settings and memory.
-- **Building your own harness** instead of a dispatcher: you then maintain the manufacturer's work too.
-- **No cost ledger**: the first invoice is the first time anyone sees the spend.
-- **Pretending to be the manufacturer**: branding and login rules apply (Chapter 2).
+- **Để lộ kiểu dữ liệu của hãng ra API của bạn**: khi đó mọi client đều phụ thuộc vào hãng.
+- **Để model chọn tenant, repo hay tài khoản** từ văn bản. Hãy gắn chúng từ yêu cầu đã xác thực.
+- **Một container dùng chung khổng lồ** với cấu hình và bộ nhớ dùng chung.
+- **Tự xây harness** thay vì bộ điều phối: khi đó bạn phải bảo trì luôn cả việc của hãng sản xuất.
+- **Không có sổ chi phí**: hóa đơn đầu tiên là lần đầu tiên có người thấy số tiền đã tiêu.
+- **Giả làm hãng sản xuất**: luật về thương hiệu và đăng nhập vẫn áp dụng (chương 2).
 
-## To write
-- A sequence diagram for the request flow.
-- A `ManagedAgentsRunner` adapter, from the official quickstart, implementing the same `Runner` contract.
-- A second-vendor adapter sketch, mapping tools, permissions and hooks.
+## Cần viết
+- Sơ đồ tuần tự (sequence diagram) cho một job từ đầu đến cuối.
+- Bộ chuyển đổi `ManagedAgentsRunner`, theo quickstart chính thức, cài đặt cùng hợp đồng `Runner`.
+- Phác thảo bộ chuyển đổi cho hãng thứ hai, ánh xạ công cụ, quyền và hook.

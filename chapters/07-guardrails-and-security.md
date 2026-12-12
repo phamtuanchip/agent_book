@@ -1,68 +1,69 @@
-# 7. Guardrails and security
+# 7. Guardrail và bảo mật
 
-**Status:** Draft · **Goal:** the reader can place every safety rule on the layer that actually enforces it, and
-design a safe default for agents that run without a human watching.
+**Trạng thái:** Nháp · **Mục tiêu:** người đọc đặt được mỗi luật an toàn vào đúng lớp thực sự cưỡng chế nó, và thiết
+kế được mặc định an toàn cho agent chạy không có người trông.
 
-> **In the car.** Safety is layered: a careful driver, the driving rules in the handbook, a speed limiter and brakes
-> that work whatever the driver thinks, a fenced test yard, interlocks that refuse to start without a seat belt, road
-> barriers and traffic law, and finally the owner who must sign before the car is sold. A rule written only in the
-> handbook is a wish. Anything that must never happen needs a brake or a barrier, not a sentence.
+> **Trong chiếc xe.** An toàn được xếp thành nhiều lớp: tài xế cẩn thận, luật lái xe trong sổ tay, bộ giới hạn tốc độ
+> và phanh hoạt động bất kể tài xế nghĩ gì, bãi thử có rào, khóa liên động không cho nổ máy nếu chưa thắt dây, dải
+> phân cách và luật giao thông, và cuối cùng là chủ xe phải ký trước khi bán xe. Luật chỉ viết trong sổ tay là một lời
+> ước. Điều gì tuyệt đối không được xảy ra thì cần phanh hoặc rào chắn, không phải một câu văn.
 
-## The layers
+## Các lớp
 
-| Layer | Where | Example | Hard or soft? |
+| Lớp | Ở đâu | Ví dụ | Cứng hay mềm? |
 |---|---|---|---|
-| 1. Model | Training and safety classifiers | Declines a harmful request (`stop_reason: "refusal"`) | Soft for your rules |
-| 2. Instructions | System prompt, CLAUDE.md, agent prompts | "Never merge without asking" | **Soft**: advice |
-| 3. Harness permissions | Tool lists, allow/ask/deny rules, permission modes | A reviewer agent with read-only tools | Hard |
-| 4. OS sandbox | Filesystem and network isolation for `Bash` | Cannot write outside the project, cannot reach unknown hosts | Hard |
-| 5. Hooks | PreToolUse / PostToolUse code | Block `rm -rf`, block pushes to `main` | Hard (within its patterns) |
-| 6. Environment | Containers, egress proxy, branch protection, CI, token scopes, identity proxy | A PR needs green CI and a review; the agent's token cannot delete repos | Hard |
-| 7. Human | Approval steps | Ask before merge, deploy, sending e-mail | Hard if the approval is enforced |
+| 1. Model | Huấn luyện và bộ phân loại an toàn | Từ chối yêu cầu có hại (`stop_reason: "refusal"`) | Mềm với luật của bạn |
+| 2. Chỉ dẫn | System prompt, CLAUDE.md, prompt của agent | "Không bao giờ merge mà không hỏi" | **Mềm**: lời khuyên |
+| 3. Quyền trong harness | Danh sách công cụ, luật allow/ask/deny, chế độ quyền | Agent review chỉ có công cụ đọc | Cứng |
+| 4. Sandbox hệ điều hành | Cô lập hệ thống file và mạng cho `Bash` | Không ghi được ra ngoài dự án, không tới được host lạ | Cứng |
+| 5. Hook | Code PreToolUse / PostToolUse | Chặn `rm -rf`, chặn push lên `main` | Cứng (trong phạm vi các mẫu nó bắt) |
+| 6. Môi trường | Container, proxy mạng ra, bảo vệ nhánh, CI, phạm vi token, identity proxy | PR cần CI xanh và review; token của agent không xóa được repo | Cứng |
+| 7. Con người | Các bước duyệt | Hỏi trước khi merge, deploy, gửi e-mail | Cứng nếu việc duyệt được cưỡng chế |
 
-The rule of the chapter: **the soft layer can be ignored, so everything dangerous must also be blocked by a hard
-layer (3-7)**. Prefer layers further from the model: a token that lacks the permission is stronger than a hook that
-pattern-matches a command, which is stronger than a sentence in a prompt.
+Luật của chương này: **lớp mềm có thể bị phớt lờ, nên mọi thứ nguy hiểm đều phải bị chặn thêm bởi một lớp cứng (3-7)**.
+Ưu tiên các lớp càng xa model càng tốt: một token không có quyền mạnh hơn một hook so khớp mẫu lệnh, và hook lại mạnh
+hơn một câu trong prompt.
 
-## Layer 3: permissions in the harness
+## Lớp 3: quyền trong harness
 
-The Agent SDK and Claude Code evaluate hooks, deny rules, allow rules, the permission mode and your `can_use_tool`
-callback in a fixed order ([SDK permissions](https://code.claude.com/docs/en/agent-sdk/permissions)). The modes, from
-the [agent loop docs](https://code.claude.com/docs/en/agent-sdk/agent-loop):
+Agent SDK và Claude Code đánh giá hook, luật deny, luật allow, chế độ quyền và callback `can_use_tool` của bạn theo một
+thứ tự cố định ([SDK permissions](https://code.claude.com/docs/en/agent-sdk/permissions)). Các chế độ, theo
+[tài liệu agent loop](https://code.claude.com/docs/en/agent-sdk/agent-loop):
 
-| Mode | Behaviour | Acceptable for |
+| Chế độ | Hành vi | Chấp nhận được cho |
 |---|---|---|
-| `default` | Calls not covered by allow rules go to your approval callback; no callback means deny | Interactive apps with a UI for approvals |
-| `acceptEdits` | Auto-approves file edits and common filesystem commands in the working directories | A developer's own machine, trusted project |
-| `plan` | Explores and plans; edits go to the approval callback | Review before a big change |
-| `dontAsk` | Never prompts: pre-approved calls run, everything that would prompt is denied | **Headless agents** with nobody to approve |
-| `auto` | A model classifier reviews actions and allows or blocks each ([auto mode](https://code.claude.com/docs/en/permission-modes)) | Autonomous agents that still want a check |
-| `bypassPermissions` | Runs everything without asking | Only isolated, disposable environments (CI containers) |
+| `default` | Lời gọi không nằm trong luật allow được chuyển cho callback duyệt của bạn; không có callback thì từ chối | Ứng dụng tương tác có giao diện duyệt |
+| `acceptEdits` | Tự duyệt sửa file và các lệnh hệ thống file thông dụng trong thư mục làm việc | Máy của chính lập trình viên, dự án tin cậy |
+| `plan` | Khám phá và lập kế hoạch; việc sửa đi qua callback duyệt | Review trước một thay đổi lớn |
+| `dontAsk` | Không bao giờ hỏi: lời gọi đã duyệt trước thì chạy, mọi thứ cần hỏi thì bị từ chối | **Agent không giao diện** không có ai để duyệt |
+| `auto` | Một bộ phân loại bằng model xem xét từng hành động và cho phép hoặc chặn ([auto mode](https://code.claude.com/docs/en/permission-modes)) | Agent tự chủ nhưng vẫn muốn có kiểm tra |
+| `bypassPermissions` | Chạy mọi thứ không hỏi | Chỉ môi trường cô lập, dùng xong bỏ (container CI) |
 
-Rules can be scoped: `Bash(npm test *)` allows only test runs; `Bash(rm *)` in `disallowed_tools` denies matching
-calls. In the car: a valet key opens the door and starts the engine but not the boot.
+Luật có thể giới hạn phạm vi: `Bash(npm test *)` chỉ cho chạy test; `Bash(rm *)` trong `disallowed_tools` chặn các lời
+gọi khớp mẫu. Trong chiếc xe: chìa khóa cho người giữ xe mở được cửa và nổ được máy nhưng không mở được cốp.
 
-For a platform the safe default is: **a minimal `tools` list + matching `allowed_tools` + `dontAsk`**, inside a
-sandbox. That is what [`code/garage/runners.py`](../code/garage/runners.py) does.
+Với một nền tảng, mặc định an toàn là: **danh sách `tools` tối thiểu + `allowed_tools` tương ứng + `dontAsk`**, bên
+trong một sandbox. Đó là điều [`code/garage/runners.py`](../code/garage/runners.py) làm.
 
-## Layer 4: the sandbox
+## Lớp 4: sandbox
 
-Claude Code can run `Bash` inside an OS sandbox (Seatbelt on macOS, bubblewrap on Linux) with a filesystem write
-allowlist and a network proxy allowlist ([sandboxing](https://code.claude.com/docs/en/sandboxing),
-[engineering post](https://www.anthropic.com/engineering/claude-code-sandboxing)). For services built on the SDK, the
-docs recommend running each agent in a sandboxed **container** for process isolation, resource limits, network control
-and an ephemeral filesystem, with Docker, gVisor or Firecracker as self-hosted options
+Claude Code có thể chạy `Bash` bên trong sandbox của hệ điều hành (Seatbelt trên macOS, bubblewrap trên Linux) với
+danh sách cho phép ghi file và danh sách cho phép mạng qua proxy ([sandboxing](https://code.claude.com/docs/en/sandboxing),
+[bài kỹ thuật](https://www.anthropic.com/engineering/claude-code-sandboxing)). Với dịch vụ xây trên SDK, tài liệu khuyên
+chạy mỗi agent trong một **container** có sandbox để cô lập tiến trình, giới hạn tài nguyên, kiểm soát mạng và có hệ
+thống file tạm, với Docker, gVisor hoặc Firecracker là các lựa chọn tự host
 ([hosting](https://code.claude.com/docs/en/agent-sdk/hosting),
 [secure deployment](https://code.claude.com/docs/en/agent-sdk/secure-deployment)).
 
-In the car: the fenced test yard. Inside, the car may do anything; the fence decides what "anything" can damage.
+Trong chiếc xe: bãi thử có rào. Bên trong, xe làm gì cũng được; hàng rào quyết định "làm gì" đó có thể phá hỏng những
+gì.
 
-## Layer 5: hooks as brakes
+## Lớp 5: hook như phanh
 
-A PreToolUse hook sees every tool call before it runs and can deny it. Two versions are in the code folder:
+Hook PreToolUse nhìn thấy mọi tool call trước khi nó chạy và có thể từ chối. Có hai phiên bản trong thư mục code:
 
-- [`code/hooks/guard_bash.py`](../code/hooks/guard_bash.py) for Claude Code (exit code 2 blocks, stderr is the reason);
-- [`code/garage/policy.py`](../code/garage/policy.py) for the Agent SDK (returns `permissionDecision: "deny"`).
+- [`code/hooks/guard_bash.py`](../code/hooks/guard_bash.py) cho Claude Code (exit code 2 là chặn, stderr là lý do);
+- [`code/garage/policy.py`](../code/garage/policy.py) cho Agent SDK (trả về `permissionDecision: "deny"`).
 
 ```python
 async def pre_tool_use(input_data, tool_use_id, context):
@@ -74,74 +75,75 @@ async def pre_tool_use(input_data, tool_use_id, context):
             "permissionDecision": "deny",
             "permissionDecisionReason": f"Blocked by platform policy: {reason}",
         }}
-    return {}   # no decision: normal permission rules apply
+    return {}   # không quyết định: áp dụng luật quyền bình thường
 ```
 
-A pattern list is a **seat belt, not a cage**: `rm -r -f`, a script file or `python -c` can do the same damage. Use
-hooks for clear, common mistakes and for audit; use the sandbox and the environment for real containment.
+Một danh sách mẫu là **dây an toàn, không phải lồng sắt**: `rm -r -f`, một file script hay `python -c` có thể gây
+cùng thiệt hại. Hãy dùng hook cho những lỗi rõ ràng, thường gặp và cho kiểm toán; dùng sandbox và môi trường để khoanh
+vùng thật sự.
 
-## Threats to cover
+## Các mối đe dọa cần xử lý
 
 ### Prompt injection
 
-Anything the agent reads can contain text that looks like an instruction: a web page, a ticket, a CV, an e-mail, a
-code comment, a tool result, even another agent's report. The model may follow it.
+Bất cứ thứ gì agent đọc đều có thể chứa văn bản trông như chỉ dẫn: trang web, ticket, CV, e-mail, comment trong code,
+kết quả công cụ, thậm chí báo cáo của agent khác. Model có thể làm theo.
 
-Risk is highest when one agent has all three of: **access to private data**, **exposure to untrusted content**, and
-**a way to send data out** (web requests, e-mail, pushes). Remove at least one of the three for any agent that reads
-untrusted input.
+Rủi ro cao nhất khi một agent có cùng lúc cả ba: **quyền truy cập dữ liệu riêng tư**, **tiếp xúc nội dung không tin
+cậy**, và **cách gửi dữ liệu ra ngoài** (yêu cầu web, e-mail, push). Hãy bỏ ít nhất một trong ba với mọi agent đọc đầu
+vào không tin cậy.
 
-Defences:
+Cách phòng thủ:
 
-- Keep untrusted content clearly delimited and labelled as data.
-- Never let model output alone choose tenants, account IDs, URLs, SQL or shell commands that reach production;
-  validate them in code.
-- Give agents that read untrusted content fewer tools and no outbound network, or an egress allowlist.
-- Require human approval for outward or irreversible actions (Chapter 14).
+- Giữ nội dung không tin cậy được phân tách rõ và gắn nhãn là dữ liệu.
+- Không bao giờ để riêng output của model chọn tenant, ID tài khoản, URL, câu SQL hay lệnh shell chạm tới production;
+  hãy kiểm tra chúng bằng code.
+- Cho agent đọc nội dung không tin cậy ít công cụ hơn và không có mạng ra, hoặc có allowlist mạng ra.
+- Yêu cầu người duyệt cho các hành động hướng ra ngoài hoặc không đảo ngược được (chương 14).
 
-### Secrets
+### Khóa bí mật
 
-- Secrets come from a secret store, never from prompts, CLAUDE.md, logs or commits.
-- Better still, keep them **out of the agent's environment entirely**: route outbound calls through a proxy that adds
-  the credential after the request leaves the sandbox (the pattern in
-  [hosting](https://code.claude.com/docs/en/agent-sdk/hosting)). The agent can then leak nothing it never had.
-- Scan diffs before commit; the agent sees what you see.
+- Khóa bí mật lấy từ kho bí mật, không bao giờ từ prompt, CLAUDE.md, log hay commit.
+- Tốt hơn nữa, giữ chúng **hoàn toàn ngoài môi trường của agent**: chuyển các lời gọi ra ngoài qua một proxy gắn thông
+  tin xác thực sau khi yêu cầu rời sandbox (mẫu trong [hosting](https://code.claude.com/docs/en/agent-sdk/hosting)).
+  Khi đó agent không làm lộ được thứ nó chưa bao giờ có.
+- Quét diff trước khi commit; agent thấy những gì bạn thấy.
 
-### Powerful tools
+### Công cụ quyền lực
 
-A root shell, deploy tools, database writes, payment APIs: run them as a separate process with its own
-authentication on every request, a kill switch, an audit log, and a human approval step. The web terminal in
-Chapter 15 is a worked example.
+Shell root, công cụ deploy, ghi cơ sở dữ liệu, API thanh toán: chạy chúng như một tiến trình riêng có xác thực riêng
+cho mỗi yêu cầu, nút dừng khẩn, log kiểm toán và bước duyệt của con người. Terminal web ở chương 15 là một ví dụ cụ thể.
 
-### Multi-tenant leaks (platforms)
+### Rò rỉ giữa các tenant (nền tảng)
 
-In a shared host, one tenant's settings, memory or files must not reach another's agent. The SDK docs list the
-switches: `setting_sources=[]`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`, a per-tenant `CLAUDE_CONFIG_DIR`, a per-tenant
-working directory, per-tenant session storage and egress rules
-([hosting: multi-tenant isolation](https://code.claude.com/docs/en/agent-sdk/hosting)). Chapter 18 builds on this.
+Trên một máy dùng chung, cấu hình, bộ nhớ hay file của tenant này không được lọt tới agent của tenant khác. Tài liệu SDK
+liệt kê các công tắc: `setting_sources=[]`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`, `CLAUDE_CONFIG_DIR` riêng cho mỗi
+tenant, thư mục làm việc riêng cho mỗi tenant, kho session riêng cho mỗi tenant và luật mạng ra
+([hosting: multi-tenant isolation](https://code.claude.com/docs/en/agent-sdk/hosting)). Chương 18 xây tiếp trên đó.
 
-## A safe default for an unattended agent
+## Mặc định an toàn cho agent không người trông
 
 ```text
-tools            minimal list for the role
-permissions      allowed_tools = tools, permission_mode = "dontAsk"
-limits           max_turns, max_budget_usd, a wall-clock timeout in your dispatcher
-filesystem       a fresh working directory per job, in a container
-network          egress proxy with an allowlist; credentials injected by the proxy
-hooks            PreToolUse policy + PostToolUse audit
-output           a branch or a draft, never a direct change to production
-human            approval for merge, deploy, outbound messages
+công cụ          danh sách tối thiểu cho vai trò
+quyền            allowed_tools = tools, permission_mode = "dontAsk"
+giới hạn         max_turns, max_budget_usd, timeout theo đồng hồ trong bộ điều phối của bạn
+hệ thống file    thư mục làm việc mới cho mỗi job, trong container
+mạng             proxy mạng ra có allowlist; thông tin xác thực do proxy gắn vào
+hook             chính sách PreToolUse + kiểm toán PostToolUse
+đầu ra           một nhánh hoặc bản nháp, không bao giờ thay đổi thẳng vào production
+con người        duyệt khi merge, deploy, gửi tin nhắn ra ngoài
 ```
 
-## Pitfalls
+## Lỗi thường gặp
 
-- **Policy in the prompt only.**
-- **`bypassPermissions` on a machine you care about.**
-- **One agent with private data, untrusted input and outbound access.**
-- **Long-lived, broad tokens** in the agent's environment.
-- **Trusting a subagent's report** as if it were your own instruction. Claude Code scans subagent output for
-  instruction-shaped patterns, but treat it as data anyway ([SDK subagents](https://code.claude.com/docs/en/agent-sdk/subagents)).
+- **Chính sách chỉ nằm trong prompt.**
+- **`bypassPermissions` trên một máy bạn quan tâm.**
+- **Một agent có cả dữ liệu riêng tư, đầu vào không tin cậy và quyền gửi ra ngoài.**
+- **Token sống lâu, phạm vi rộng** trong môi trường của agent.
+- **Tin báo cáo của subagent** như thể đó là chỉ dẫn của chính bạn. Claude Code quét output của subagent để tìm các mẫu
+  trông như chỉ dẫn, nhưng dù sao vẫn hãy coi nó là dữ liệu
+  ([SDK subagents](https://code.claude.com/docs/en/agent-sdk/subagents)).
 
-## To write
-- A worked example: a web terminal protected by an identity proxy + allowlist + CSRF + audit (Chapter 15).
-- A red-team exercise: an injected instruction in a fetched page, and which layer stops it.
+## Cần viết
+- Một ví dụ cụ thể: terminal web được bảo vệ bởi identity proxy + allowlist + CSRF + kiểm toán (chương 15).
+- Một bài tập red-team: chỉ dẫn bị cài trong một trang web được tải về, và lớp nào chặn được nó.
