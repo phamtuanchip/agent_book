@@ -1,5 +1,6 @@
 title: Claude Agent Development
-description: A practical book on building, running, observing and governing AI agents with Claude
+description: Sách thực hành về xây dựng, vận hành, quan sát và quản trị AI agent với Claude (có bản tiếng Anh trong en/)
+lang: vi
 theme: jekyll-theme-cayman
 plugins:
   - jekyll-relative-links

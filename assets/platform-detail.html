@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<!-- Detailed design (component and deployment view). Render full page at width 2500: ?lang=vi -> platform-detail.png, ?lang=en -> platform-detail-en.png -->
+<html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;width:2500px;font:14px/1.4 "DejaVu Sans",sans-serif;background:#0f172a;color:#e2e8f0;padding:30px 40px 40px;position:relative}
+h1{font-size:30px;margin:0}
+.sub{color:#94a3b8;font-size:15px;margin:4px 0 24px}
+.top{display:grid;grid-template-columns:180px 300px 470px 560px 280px 250px;gap:72px;align-items:stretch;height:1000px}
+.zone{border:2px dashed var(--z);border-radius:16px;padding:12px 14px 14px;display:flex;flex-direction:column;gap:9px;position:relative;justify-content:space-between}
+.zt{font-size:13px;letter-spacing:.07em;text-transform:uppercase;color:var(--z);font-weight:bold}
+.zt i{display:block;text-transform:none;letter-spacing:0;font-weight:normal;color:#94a3b8;font-style:normal;font-size:13px}
+.c{border:1.6px solid var(--k,#475569);border-radius:10px;padding:11px 12px;background:#1e293b;position:relative;z-index:2}
+.c h3{margin:0 0 4px;font-size:16px;color:var(--k)}
+.c p{margin:0;color:#cbd5e1;font-size:13.5px}
+.c .t{color:#94a3b8;font-size:12.5px;margin-top:4px}
+.c .m{font-family:"DejaVu Sans Mono",monospace;font-size:12px;margin-top:3px;color:#fde68a}
+.inner{border:1.6px solid #34d399;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:18px;background:#0b2a22}
+.inner>.zt{color:#34d399}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.data{display:grid;grid-template-columns:repeat(6,1fr);gap:28px;margin-top:8px}
+.bottom{display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr;gap:28px;margin-top:36px}
+.panel{border:1.5px solid #334155;border-radius:12px;padding:14px 18px;background:#111c33}
+.panel h2{font-size:18px;margin:0 0 10px;color:#f8fafc}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td{border-top:1px solid #334155;padding:4px 6px;color:#cbd5e1;vertical-align:top}
+td:first-child{color:#e2e8f0;white-space:nowrap;font-family:"DejaVu Sans Mono",monospace;font-size:13px}
+.panel ul{margin:0;padding-left:20px;color:#cbd5e1;font-size:14.5px}.panel li{margin-bottom:6px}
+svg{position:absolute;left:0;top:0;z-index:1;pointer-events:none}
+.lbl{position:absolute;z-index:3;background:#0f172a;color:#e2e8f0;font-size:13px;padding:1px 5px;border-radius:3px;white-space:nowrap;border:1px solid #334155}
+</style></head><body>
+<h1 id="title"></h1><div class="sub" id="sub"></div>
+<div id="root"></div>
+<script>
+const lang=(new URLSearchParams(location.search).get('lang'))||'vi';
+const T=(v,e)=>lang==='en'?e:v;
+document.getElementById('title').textContent=T('Thiết kế chi tiết: nền tảng agent độc lập','Detailed design: independent agent platform');
+document.getElementById('sub').textContent=T(
+ 'Góc nhìn thành phần và triển khai. Khung nét đứt = vùng tin cậy (ranh giới triển khai). Đường nối = phụ thuộc kèm giao thức. Chữ vàng = module tương ứng trong code/garage.',
+ 'Component and deployment view. Dashed frames = trust zones (deployment boundaries). Lines = dependencies with protocol. Yellow = matching module in code/garage.');
+const C=(id,k,name,desc,tech,mod)=>`<div class="c" id="${id}" style="--k:${k}"><h3>${name}</h3><p>${desc}</p>${tech?`<div class="t">${tech}</div>`:''}${mod?`<div class="m">${mod}</div>`:''}</div>`;
+const Z=(z,title,note,body,extra='')=>`<div class="zone" style="--z:${z};${extra}"><div class="zt">${title}<i>${note}</i></div>${body}</div>`;
+const Y='#fbbf24',B='#38bdf8',P='#93c5fd',G='#34d399',K='#f472b6',V='#c084fc',Q='#22d3ee',X='#a78bfa';
+let h='<div class="top">';
+h+=Z('#fbbf24',T('Người dùng','Clients'),T('ngoài hệ thống','outside'),
+ C('cl-dev',Y,T('Lập trình viên','Developers'),'Claude Code, CLI')+
+ C('cl-web',Y,T('Người dùng web','Web users'),T('Trình duyệt','Browser'))+
+ C('cl-chat',Y,'Chat',T('Slack, Teams','Slack, Teams'))+
+ C('cl-ci',Y,T('Lịch và CI','Schedules, CI'),T('Cron, webhook','Cron, webhooks')));
+h+=Z('#38bdf8',T('Vùng biên','Edge zone'),T('công khai, không giữ trạng thái','public, stateless'),
+ C('idp',B,T('Nhà cung cấp định danh','Identity provider'),T('Đăng nhập, cấp token có tenant','Sign-in, tenant-scoped tokens'),'OIDC / SAML')+
+ C('gw',B,'API Gateway',T('Xác thực, giới hạn tốc độ, kiểm tra đầu vào','Auth, rate limits, input checks'),'REST + SSE','__main__.py')+
+ C('ui',B,T('Giao diện web','Web UI'),T('Gửi việc, xem tiến độ, duyệt','Submit, watch, approve'))+
+ C('notify',B,T('Dịch vụ thông báo','Notification service'),T('Kết quả, yêu cầu duyệt','Results, approval requests'),T('Webhook, chat, e-mail','Webhook, chat, e-mail')));
+h+=Z('#60a5fa',T('Mặt phẳng điều khiển','Control plane'),T('không gọi model, không chạy code lạ','no model calls, no untrusted code'),
+ `<div class="two">`+C('cat',P,T('Danh mục agent','Agent catalogue'),T('AgentSpec có phiên bản: prompt, tool, model, hạn mức','Versioned AgentSpec: prompt, tools, model, limits'),'','catalog.py')+
+ C('pol',K,T('Bộ chính sách','Policy engine'),T('Tool được phép, lệnh bị chặn, quyền theo tenant','Allowed tools, blocked commands, per-tenant rights'),'','policy.py')+`</div>`+
+ C('disp',P,T('Bộ điều phối','Dispatcher'),T('Nhận job, kiểm tra hạn mức, xếp hàng, theo dõi trạng thái queued → running → succeeded | failed | refused','Accepts jobs, checks budgets, enqueues, tracks status queued → running → succeeded | failed | refused'),T('Không trạng thái, nhân bản ngang','Stateless, scales horizontally'),'dispatcher.py')+
+ `<div class="two">`+C('budget',P,T('Hạn mức và quota','Budgets and quotas'),T('Chi phí theo tenant, ngày, agent','Spend per tenant, day, agent'))+
+ C('admin',V,T('Bảng quản trị','Admin console'),T('Nút dừng, xem sổ cái, cấu hình','Kill switch, ledger, config'))+`</div>`+
+ C('evals',P,T('Dịch vụ evals','Eval service'),T('Chạy bộ kiểm thử trước khi đổi prompt, model, tool','Runs test suites before prompt, model or tool changes'),'','examples/mini_eval.py'));
+h+=Z('#34d399',T('Tầng worker','Worker tier'),T('chạy việc không tin cậy, không giữ khóa bí mật','runs untrusted work, holds no secrets'),
+ C('worker',G,T('Tiến trình worker','Worker process'),T('Lấy job từ hàng đợi, tạo sandbox, gửi sự kiện về','Pulls jobs, creates sandboxes, streams events back'),T('Tự co giãn theo độ dài hàng đợi','Autoscaled on queue depth'))+
+ `<div class="inner" id="sbx"><div class="zt">${T('Sandbox mỗi job','Sandbox per job')}<i>${T('container riêng · cwd riêng · ~1 CPU, 1 GiB RAM, 5 GiB đĩa','own container · own cwd · ~1 CPU, 1 GiB RAM, 5 GiB disk')}</i></div>`+
+ C('runner',G,T('Runner (bộ chuyển đổi)','Runner adapter'),T('Cài đặt giao diện Runner cho một hãng','Implements the Runner interface for one vendor'),'ClaudeSDKRunner · ManagedAgentsRunner · FakeRunner','runners.py')+
+ `<div class="two">`+C('harness',G,'Harness',T('Claude Agent SDK: vòng lặp, ngữ cảnh, subagent, session','Claude Agent SDK: loop, context, subagents, sessions'))+
+ C('hooks',K,T('Hook và quyền','Hooks and permissions'),T('PreToolUse chặn; PostToolUse ghi sự kiện','PreToolUse blocks; PostToolUse records'))+`</div>`+
+ `<div class="two">`+C('tools',G,T('Công cụ cục bộ','Local tools'),T('Read, Grep, Edit, Bash trong cwd','Read, Grep, Edit, Bash inside cwd'))+
+ C('ws',G,T('Thư mục làm việc','Workspace'),T('Bản sao repo, file tạm; xóa khi xong','Repo checkout, temp files; wiped after'))+`</div></div>`);
+h+=Z('#f472b6',T('Vùng mạng ra','Egress zone'),T('lối ra duy nhất','the only way out'),
+ C('proxy',K,T('Proxy mạng ra + khóa','Egress + credential proxy'),T('Allowlist host; gắn API key vào yêu cầu; ghi log','Host allowlist; injects API keys; logs calls'))+
+ C('vault',K,T('Kho khóa bí mật','Secrets vault'),T('Chỉ proxy đọc được','Readable by the proxy only'))+
+ C('mcpgw',K,T('Cổng công cụ MCP','MCP tool gateway'),T('Một điểm cho các MCP server; quyền theo tenant','One door to MCP servers; per-tenant rights')));
+h+=Z('#a78bfa',T('Bên ngoài','External'),T('nhà cung cấp','providers'),
+ C('anth',X,'Anthropic',T('Messages API, model Claude; Managed Agents (beta)','Messages API, Claude models; Managed Agents (beta)'))+
+ C('other',X,T('Hãng khác','Other vendors'),T('Qua runner riêng','Through their own runner'))+
+ C('mcps',X,'MCP servers',T('Jira, Slack, cơ sở dữ liệu…','Issue trackers, chat, databases…'))+
+ C('git',X,T('Git và web','Git and web'),T('Mã nguồn, tài liệu','Code, docs')));
+h+='</div>';
+// data tier
+h+=`<div style="display:grid;grid-template-columns:180px 1fr;gap:72px;margin-top:40px"><div></div>`+Z('#c084fc',T('Tầng dữ liệu','Data tier'),T('nguồn sự thật; sao lưu; phân vùng theo tenant','source of truth; backed up; partitioned by tenant'),
+ `<div class="data">`+
+ C('queue',V,T('Hàng đợi job','Job queue'),T('Một job chỉ một worker nhận','Each job taken by one worker'),T('Redis, SQS, Postgres','Redis, SQS, Postgres'))+
+ C('ledger',V,T('Sổ cái','Ledger'),T('Job, sự kiện, chi phí; chỉ ghi thêm','Jobs, events, cost; append-only'),'SQLite → Postgres','ledger.py')+
+ C('sess',V,T('Kho session','Session store'),T('Bản ghi hội thoại để tiếp tục','Transcripts to resume'),'SessionStore')+
+ C('art',V,T('Kho artifact','Artifact store'),T('Diff, báo cáo, file kết quả','Diffs, reports, output files'),T('Object storage','Object storage'))+
+ C('cfg',V,T('Kho cấu hình','Config store'),T('AgentSpec, chính sách, hạn mức','AgentSpecs, policies, budgets'),'agents/*.json')+
+ C('otel',Q,T('Hệ thống quan sát','Telemetry backend'),T('Collector, vết, số liệu, cảnh báo','Collector, traces, metrics, alerts'),'OpenTelemetry (OTLP)')+
+ `</div>`)+`</div>`;
+// bottom
+h+=`<div class="bottom">
+<div class="panel"><h2>${T('Hợp đồng dữ liệu (contracts.py) — không phụ thuộc hãng','Data contracts (contracts.py) — vendor-free')}</h2><table>
+<tr><td>AgentSpec</td><td>name, description, prompt, tools, model, max_turns, max_budget_usd, effort</td></tr>
+<tr><td>Job</td><td>id, tenant, agent, prompt, status</td></tr>
+<tr><td>Event</td><td>job_id, kind (job.queued · tool.called · tool.blocked · job.finished), data</td></tr>
+<tr><td>RunResult</td><td>ok, text, cost_usd, turns, session_id, error</td></tr>
+<tr><td>Runner</td><td>async run(spec, prompt, workdir, emit) → RunResult</td></tr>
+</table></div>
+<div class="panel"><h2>${T('Giao diện giữa các vùng','Interfaces between zones')}</h2><ul>
+<li>${T('Người dùng → biên: HTTPS REST, SSE để xem tiến độ','Clients → edge: HTTPS REST, SSE for progress')}</li>
+<li>${T('Biên → điều khiển: REST nội bộ, token có tenant','Edge → control: internal REST, tenant-scoped token')}</li>
+<li>${T('Điều khiển ↔ worker: chỉ qua hàng đợi và sổ cái','Control ↔ worker: only via queue and ledger')}</li>
+<li>${T('Worker → ngoài: chỉ qua proxy (HTTPS, MCP)','Worker → outside: only via the proxy (HTTPS, MCP)')}</li>
+<li>${T('Mọi tầng → quan sát: OTLP','Every tier → telemetry: OTLP')}</li></ul></div>
+<div class="panel"><h2>${T('Thuộc tính chất lượng','Quality attributes')}</h2><ul>
+<li><b>${T('Cô lập','Isolation')}</b>: ${T('tenant riêng cwd, config dir, session prefix, quota','per-tenant cwd, config dir, session prefix, quota')}</li>
+<li><b>${T('Mở rộng','Scale')}</b>: ${T('điều phối không trạng thái; worker co giãn theo hàng đợi','stateless dispatcher; workers scale on queue depth')}</li>
+<li><b>${T('Tin cậy','Reliability')}</b>: ${T('job làm lại được; runner lỗi → failed + sự kiện','retryable jobs; runner crash → failed + event')}</li>
+<li><b>${T('Chi phí','Cost')}</b>: ${T('chặn trước khi chạy, cộng sổ sau khi chạy','check before the run, book after it')}</li>
+<li><b>${T('Độc lập hãng','Portability')}</b>: ${T('chỉ runners.py import SDK của hãng','only runners.py imports a vendor SDK')}</li></ul></div>
+<div class="panel"><h2>${T('Phương án triển khai','Deployment options')}</h2><ul>
+<li><b>${T('Bắt đầu','Start')}</b>: ${T('một máy, docker compose, SQLite','one VM, docker compose, SQLite')}</li>
+<li><b>${T('Lớn dần','Grow')}</b>: ${T('Kubernetes: mỗi job một pod; Postgres; hàng đợi riêng','Kubernetes: one pod per job; Postgres; real queue')}</li>
+<li><b>${T('Thuê ngoài','Outsource')}</b>: ${T('Managed Agents (beta) thay tầng worker; giữ nguyên tầng điều khiển','Managed Agents (beta) replaces the worker tier; control plane unchanged')}</li>
+<li><b>${T('Đổi hãng','Switch vendor')}</b>: ${T('thêm một Runner; không đụng tầng khác','add one Runner; no other tier changes')}</li></ul></div></div>`;
+document.getElementById('root').innerHTML=h;
+// connectors
+const E=[['cl-dev','gw','HTTPS'],['cl-web','ui','HTTPS'],['cl-chat','notify',''],['ui','gw',''],['gw','idp',''],['gw','disp','REST'],['disp','worker',T('hàng đợi','queue')],
+ ['notify','disp',T('sự kiện','events')],['runner','proxy','HTTPS'],['sbx','mcpgw','MCP'],['proxy','anth','HTTPS'],['proxy','git','HTTPS'],['mcpgw','mcps','MCP'],['proxy','vault','']];
+const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('width',document.body.scrollWidth);svg.setAttribute('height',document.body.scrollHeight);
+svg.innerHTML='<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#94a3b8"/></marker></defs>';
+document.body.appendChild(svg);
+const r=id=>document.getElementById(id).getBoundingClientRect();
+for(const [a,b,l] of E){const A=r(a),Bb=r(b);let d,mx,my;
+ const ay=A.top+A.height/2, by=Bb.top+Bb.height/2;
+ if(Bb.left>A.right+4){const x1=A.right,x2=Bb.left;mx=(x1+x2)/2;d=`M${x1},${ay}H${mx}V${by}H${x2}`;my=(ay+by)/2;}
+ else if(A.left>Bb.right+4){const x1=A.left,x2=Bb.right;mx=(x1+x2)/2;d=`M${x1},${ay}H${mx}V${by}H${x2}`;my=(ay+by)/2;}
+ else if(Bb.top>A.bottom){const x=Math.max(A.left,Bb.left)+20;d=`M${x},${A.bottom}V${Bb.top}`;mx=x;my=(A.bottom+Bb.top)/2;}
+ else{const x=Math.max(A.left,Bb.left)+20;d=`M${x},${A.top}V${Bb.bottom}`;mx=x;my=(A.top+Bb.bottom)/2;}
+ const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',d);p.setAttribute('fill','none');p.setAttribute('stroke','#94a3b8');p.setAttribute('stroke-width','2');p.setAttribute('marker-end','url(#a)');svg.appendChild(p);
+ if(l){const s=document.createElement('div');s.className='lbl';s.textContent=l;document.body.appendChild(s);const w=s.offsetWidth;s.style.left=(mx-w/2)+'px';s.style.top=(my-10)+'px';}}
+</script></body></html>

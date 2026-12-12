@@ -1,34 +1,35 @@
-# 3. Defining agents: types, fork vs fresh, where they run
+# 3. Định nghĩa agent: các loại, fork hay mới, chạy ở đâu
 
-**Status:** Draft · **Goal:** the reader can write an agent definition, choose fork or fresh, and choose where it runs.
+**Trạng thái:** Nháp · **Mục tiêu:** người đọc viết được một định nghĩa agent, chọn giữa fork và mới, và chọn nơi
+agent chạy.
 
-> **In the car.** Before a trip you pick a vehicle spec: which car (the model), which equipment it carries (the tools),
-> and the handbook the driver follows (the system prompt). A delivery van and a tow truck are both "cars", but you do
-> not send the tow truck to deliver flowers. When you send someone on an errand you choose between a **courier** handed
-> a written note (fresh) and a **co-driver** who rode along and heard everything (fork).
+> **Trong chiếc xe.** Trước chuyến đi bạn chọn thông số xe: xe nào (model), trang bị gì (công cụ), và sổ tay tài xế
+> phải theo (system prompt). Xe tải giao hàng và xe cứu hộ đều là "xe", nhưng không ai cử xe cứu hộ đi giao hoa. Khi cử
+> người đi làm việc vặt, bạn chọn giữa **người giao hàng** cầm một mảnh giấy ghi chú (mới) và **người phụ lái** đã đi
+> cùng và nghe hết mọi chuyện (fork).
 
-## An agent = prompt + tools + model (+ limits)
+## Agent = prompt + công cụ + model (+ giới hạn)
 
-Whatever the harness, an agent definition has the same four parts:
+Dù dùng harness nào, một định nghĩa agent cũng có bốn phần:
 
-| Part | Question it answers | In the car |
+| Phần | Trả lời câu hỏi | Trong chiếc xe |
 |---|---|---|
-| System prompt | Who are you, what is your job, what are the rules? | The driver's handbook |
-| Tools | What may you touch? | The equipment fitted to this vehicle |
-| Model (and effort) | How capable, how fast, how expensive? | Which driver, how carefully they drive |
-| Limits | How far, how much? | Speed limiter, fuel card limit |
+| System prompt | Bạn là ai, việc của bạn là gì, luật lệ là gì? | Sổ tay tài xế |
+| Công cụ | Bạn được chạm vào gì? | Trang bị lắp trên xe này |
+| Model (và effort) | Giỏi đến đâu, nhanh đến đâu, đắt đến đâu? | Tài xế nào, lái cẩn thận đến mức nào |
+| Giới hạn | Đi bao xa, tiêu bao nhiêu? | Bộ giới hạn tốc độ, hạn mức thẻ xăng |
 
-The three Claude harnesses store it differently:
+Ba harness của Claude lưu định nghĩa theo cách khác nhau:
 
-| Harness | Where the definition lives |
+| Harness | Định nghĩa nằm ở đâu |
 |---|---|
-| Claude Code | A Markdown file with YAML frontmatter in `.claude/agents/<name>.md` (project) or `~/.claude/agents/` (user) ([subagents](https://code.claude.com/docs/en/sub-agents)) |
-| Agent SDK | `AgentDefinition(...)` objects passed in `agents={...}`, or the same Markdown files ([SDK subagents](https://code.claude.com/docs/en/agent-sdk/subagents)) |
-| Managed Agents | A stored, versioned **agent** object referenced by ID ([overview](https://platform.claude.com/docs/en/managed-agents/overview)) |
+| Claude Code | File Markdown có YAML frontmatter trong `.claude/agents/<name>.md` (dự án) hoặc `~/.claude/agents/` (người dùng) ([subagents](https://code.claude.com/docs/en/sub-agents)) |
+| Agent SDK | Các đối tượng `AgentDefinition(...)` truyền vào `agents={...}`, hoặc chính các file Markdown đó ([SDK subagents](https://code.claude.com/docs/en/agent-sdk/subagents)) |
+| Managed Agents | Một đối tượng **agent** được lưu, có phiên bản, tham chiếu bằng ID ([overview](https://platform.claude.com/docs/en/managed-agents/overview)) |
 
-## A complete agent file
+## Một file agent hoàn chỉnh
 
-A read-only reviewer for Claude Code, `.claude/agents/reviewer.md`:
+Một agent review chỉ đọc cho Claude Code, `.claude/agents/reviewer.md`:
 
 ```markdown
 ---
@@ -48,20 +49,22 @@ You review code changes. You never edit files.
 4. If you find nothing serious, say so in one line. Do not invent problems.
 ```
 
-Only `name` and `description` are required. The body becomes the subagent's system prompt; the subagent does **not**
-receive Claude Code's own system prompt. Other useful fields include `disallowedTools`, `permissionMode`, `skills`,
-`mcpServers`, `hooks`, `memory`, `background` and `isolation: worktree` (see the docs for the full list).
+Chỉ `name` và `description` là bắt buộc. Phần thân trở thành system prompt của subagent; subagent **không** nhận system
+prompt riêng của Claude Code. Các trường hữu ích khác gồm `disallowedTools`, `permissionMode`, `skills`, `mcpServers`,
+`hooks`, `memory`, `background` và `isolation: worktree` (xem tài liệu để có danh sách đầy đủ).
 
-The `description` is not documentation for humans: it is what the parent model reads to decide **when** to delegate.
-Write it as a trigger ("Use after code changes, before a commit").
+Prompt có thể viết bằng tiếng Việt; ở đây giữ tiếng Anh để khớp với ví dụ trong tài liệu chính thức.
 
-The same agent in the Agent SDK:
+`description` không phải tài liệu cho người đọc: đó là thứ model cha đọc để quyết định **khi nào** giao việc. Hãy viết
+nó như một điều kiện kích hoạt ("Use after code changes, before a commit").
+
+Cùng agent đó trong Agent SDK:
 
 ```python
 from claude_agent_sdk import AgentDefinition, ClaudeAgentOptions
 
 options = ClaudeAgentOptions(
-    allowed_tools=["Read", "Glob", "Grep", "Agent"],   # "Agent" lets the main agent delegate
+    allowed_tools=["Read", "Glob", "Grep", "Agent"],   # "Agent" cho phép agent chính giao việc
     agents={
         "reviewer": AgentDefinition(
             description="Reviews a diff for bugs, security problems and missing tests.",
@@ -74,74 +77,73 @@ options = ClaudeAgentOptions(
 )
 ```
 
-Note the camelCase `maxTurns`, `disallowedTools` and `mcpServers` in Python's `AgentDefinition`: they match the wire
-format ([SDK subagents](https://code.claude.com/docs/en/agent-sdk/subagents)).
+Để ý các tên camelCase `maxTurns`, `disallowedTools` và `mcpServers` trong `AgentDefinition` của Python: chúng khớp
+với định dạng truyền đi ([SDK subagents](https://code.claude.com/docs/en/agent-sdk/subagents)).
 
-## Agent types are open-ended
+## Các loại agent không giới hạn
 
-- **Built-in** in Claude Code: `general-purpose` (all tools), `Explore` (fast read-only search), `Plan` (designs an
-  implementation, no edits) and a few helpers.
-- **Plugin agents**, namespaced by plugin (Chapter 6).
-- **Your own**: any number of files or `AgentDefinition`s.
+- **Dựng sẵn** trong Claude Code: `general-purpose` (mọi công cụ), `Explore` (tìm kiếm nhanh, chỉ đọc), `Plan` (thiết
+  kế cách làm, không sửa) và vài agent trợ giúp.
+- **Agent của plugin**, đặt tên theo plugin (chương 6).
+- **Agent của bạn**: bao nhiêu file hay `AgentDefinition` cũng được.
 
-When names collide, the higher-priority location wins: managed (organization) settings, then the `--agents` flag, then
-the project's `.claude/agents/`, then the user's `~/.claude/agents/`, then plugins. In the SDK, programmatic `agents`
-override a file with the same name.
+Khi trùng tên, vị trí có ưu tiên cao hơn thắng: cấu hình quản lý (tổ chức), rồi cờ `--agents`, rồi `.claude/agents/`
+của dự án, rồi `~/.claude/agents/` của người dùng, rồi plugin. Trong SDK, `agents` khai báo bằng code ghi đè file cùng
+tên.
 
-## Fresh vs fork
+## Mới hay fork
 
-| | Fresh subagent | Fork |
+| | Subagent mới | Fork |
 |---|---|---|
-| Starts with | Its own system prompt + the brief it is given (+ project CLAUDE.md) | A copy of the caller's whole conversation |
-| Needs a good brief? | Yes, everything it needs must be in the prompt | No, it already knows the story |
-| Context cost per turn | Small | Large: the whole parent history, every turn |
-| Good for | Well-scoped errands: search, review, run tests | Trying an alternative from the same point; "what if" branches |
-| In the car | A courier with a note | A co-driver who heard everything |
+| Bắt đầu với | System prompt riêng + bản giao việc (+ CLAUDE.md của dự án) | Bản sao toàn bộ hội thoại của bên gọi |
+| Cần bản giao việc tốt? | Có, mọi thứ nó cần phải nằm trong prompt | Không, nó đã biết câu chuyện |
+| Chi phí ngữ cảnh mỗi lượt | Nhỏ | Lớn: toàn bộ lịch sử của cha, mỗi lượt |
+| Hợp với | Việc vặt có phạm vi rõ: tìm kiếm, review, chạy test | Thử một phương án khác từ cùng điểm xuất phát; các nhánh "nếu như" |
+| Trong chiếc xe | Người giao hàng cầm mảnh giấy | Người phụ lái đã nghe hết |
 
-A worked example. The parent conversation holds 60,000 tokens. The errand takes 10 turns and reads about 2,000 new
-tokens per turn.
+Ví dụ tính toán. Hội thoại cha có 60.000 token. Việc vặt mất 10 lượt và đọc khoảng 2.000 token mới mỗi lượt.
 
-- **Fresh**, with a 1,500-token brief and a 4,000-token system prompt: context starts near 5,500 and ends near 25,500.
-  Summed input over 10 turns ≈ 10 × 5,500 + 2,000 × 45 = **145,000 tokens**.
-- **Fork**: context starts near 60,000 and ends near 80,000. Summed input ≈ 10 × 60,000 + 2,000 × 45 =
-  **690,000 tokens**, almost five times more. Caching softens this (the inherited prefix is cached), but the context
-  limit and the per-turn size remain.
+- **Mới**, với bản giao việc 1.500 token và system prompt 4.000 token: ngữ cảnh bắt đầu khoảng 5.500 và kết thúc khoảng
+  25.500. Tổng đầu vào qua 10 lượt ≈ 10 × 5.500 + 2.000 × 45 = **145.000 token**.
+- **Fork**: ngữ cảnh bắt đầu khoảng 60.000 và kết thúc khoảng 80.000. Tổng đầu vào ≈ 10 × 60.000 + 2.000 × 45 =
+  **690.000 token**, gần gấp năm lần. Cache làm nhẹ bớt (phần đầu thừa hưởng được cache), nhưng giới hạn ngữ cảnh và
+  kích thước mỗi lượt vẫn còn đó.
 
-Rule: **fresh by default**; fork only when the history itself is the input. A fork should not delegate further.
+Quy tắc: **mặc định dùng mới**; chỉ fork khi chính lịch sử là đầu vào. Một fork không nên giao việc tiếp.
 
-In the SDK you can forbid forks with `disallowed_tools=["Agent(fork)"]`. Hooks and stream messages report the
-`agent_type`, which a monitor can display (Chapter 9).
+Trong SDK bạn có thể cấm fork bằng `disallowed_tools=["Agent(fork)"]`. Hook và các message trong luồng đều báo
+`agent_type`, để màn hình theo dõi hiển thị được (chương 9).
 
-## Where an agent runs (independent of its type)
+## Agent chạy ở đâu (không phụ thuộc loại)
 
-| Where | Isolation | When |
+| Ở đâu | Mức cô lập | Khi nào |
 |---|---|---|
-| Same folder, foreground | None: shares your files | Quick, interactive work |
-| Same folder, background | None | Long reads; you keep working |
-| Git worktree (`isolation: worktree`) | Separate checkout of the same repo | Parallel edits that must not collide (Chapter 13) |
-| Remote sandbox (cloud session, container, Managed Agents environment) | Separate machine | Untrusted work, long runs, unattended work |
+| Cùng thư mục, chạy trước mặt | Không có: dùng chung file với bạn | Việc nhanh, tương tác |
+| Cùng thư mục, chạy nền | Không có | Đọc lâu; bạn vẫn làm việc khác |
+| Git worktree (`isolation: worktree`) | Bản checkout riêng của cùng repo | Sửa song song không được đụng nhau (chương 13) |
+| Sandbox từ xa (session trên cloud, container, environment của Managed Agents) | Máy riêng | Việc không tin cậy, chạy lâu, không có người trông |
 
-In the car: the same van can drive in your street, in a separate lane, or on a closed test track.
+Trong chiếc xe: cùng một chiếc xe tải có thể chạy trên phố nhà bạn, trên một làn riêng, hoặc trong đường thử khép kín.
 
-## Writing a good system prompt for an agent
+## Viết system prompt tốt cho agent
 
-- **Role and goal** in one or two sentences.
-- **Steps** the agent should normally follow, numbered.
-- **Rules that matter** (never edit, never push), and, for anything dangerous, also enforce them in a hard layer
-  (Chapter 7): a prompt is advice, not a lock.
-- **What "done" looks like** and the shape of the final report.
-- **What to do when stuck**: report and stop, rather than guess.
+- **Vai trò và mục tiêu** trong một hai câu.
+- **Các bước** agent thường phải theo, có đánh số.
+- **Những luật quan trọng** (không bao giờ sửa, không bao giờ push), và với mọi thứ nguy hiểm, hãy áp đặt thêm ở một lớp
+  cứng (chương 7): prompt là lời khuyên, không phải ổ khóa.
+- **Thế nào là "xong"** và hình dạng của báo cáo cuối.
+- **Làm gì khi bế tắc**: báo cáo và dừng, thay vì đoán.
 
-Anthropic's guidance on [context engineering](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents)
-recommends prompts at the "right altitude": specific enough to guide, general enough not to hard-code brittle logic.
+Hướng dẫn của Anthropic về [context engineering](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents)
+khuyên viết prompt ở "độ cao vừa phải": đủ cụ thể để dẫn đường, đủ khái quát để không cứng nhắc gắn chết logic dễ gãy.
 
-## Pitfalls
+## Lỗi thường gặp
 
-- **A vague description**, so the parent never delegates, or delegates everything.
-- **Inherited tools by accident.** Omitting `tools` gives the subagent every tool available to subagents.
-- **A fork for a simple errand**, paying for the whole history on every turn.
-- **Rules only in the prompt** for things that must never happen.
+- **`description` mơ hồ**, khiến agent cha không bao giờ giao việc, hoặc giao mọi việc.
+- **Vô tình thừa hưởng công cụ.** Bỏ trống `tools` nghĩa là subagent có mọi công cụ dành cho subagent.
+- **Fork cho một việc vặt đơn giản**, trả tiền cho cả lịch sử ở mọi lượt.
+- **Luật chỉ nằm trong prompt** cho những việc tuyệt đối không được xảy ra.
 
-## To write
-- A small library of starter agents (reviewer, test-runner, doc-writer, researcher) with tested tool lists.
-- How agent definitions are versioned and reviewed like code (Chapter 14).
+## Cần viết
+- Một thư viện nhỏ agent khởi đầu (reviewer, test-runner, doc-writer, researcher) với danh sách công cụ đã test.
+- Cách định nghĩa agent được quản lý phiên bản và review như code (chương 14).

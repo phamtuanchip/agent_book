@@ -1,121 +1,123 @@
-# 4. Multi-agent systems: subagents, orchestrators and patterns
+# 4. Hệ nhiều agent: subagent, bộ điều phối và các mẫu
 
-**Status:** Draft · **Goal:** the reader knows when delegation pays off, how to write a brief, and how to keep a tree of
-agents under control.
+**Trạng thái:** Nháp · **Mục tiêu:** người đọc biết khi nào giao việc là đáng, cách viết bản giao việc, và cách giữ một
+cây agent trong tầm kiểm soát.
 
-> **In the car.** One driver can only be in one place. For a big job you send other cars on errands, and a dispatcher
-> keeps track of who is where. Each extra car burns its own fuel, and a message passed by phone always loses detail. A
-> good dispatcher sends cars only when the errand is worth the fuel, and gives each driver a clear note.
+> **Trong chiếc xe.** Một tài xế chỉ ở được một nơi. Với việc lớn, bạn cử các xe khác đi làm việc vặt, và một người
+> điều phối theo dõi ai đang ở đâu. Mỗi xe thêm vào đốt xăng của riêng nó, và tin nhắn chuyển qua điện thoại luôn mất
+> bớt chi tiết. Người điều phối giỏi chỉ cử xe khi việc vặt xứng đáng với tiền xăng, và đưa cho mỗi tài xế một ghi chú
+> rõ ràng.
 
-## Subagents
+## Subagent
 
-An agent can start another agent only if its harness gives it a "spawn" tool (in Claude Code and the Agent SDK the
-`Agent` tool). Each subagent:
+Một agent chỉ có thể khởi động agent khác nếu harness cho nó một công cụ "tạo agent" (trong Claude Code và Agent SDK là
+công cụ `Agent`). Mỗi subagent:
 
-- has its **own context window** and its own token bill;
-- returns only its **final message** to the parent, not its intermediate reads;
-- can have a narrower tool list and a different model than the parent.
+- có **cửa sổ ngữ cảnh riêng** và hóa đơn token riêng;
+- chỉ trả về **message cuối cùng** cho agent cha, không trả những gì nó đọc dọc đường;
+- có thể có danh sách công cụ hẹp hơn và model khác agent cha.
 
-Trees can be several levels deep (parent → child → grandchild). The Agent SDK caps depth with
-`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` (default 3), concurrency with `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`, and total
-spend with `max_budget_usd`, which counts subagent spend
-([SDK subagents](https://code.claude.com/docs/en/agent-sdk/subagents)).
+Cây có thể sâu nhiều cấp (cha → con → cháu). Agent SDK giới hạn độ sâu bằng `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` (mặc
+định 3), số chạy đồng thời bằng `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`, và tổng chi tiêu bằng `max_budget_usd`, có
+tính cả chi tiêu của subagent ([SDK subagents](https://code.claude.com/docs/en/agent-sdk/subagents)).
 
-The official docs list four benefits: **context isolation**, **parallelism**, **specialized instructions** and **tool
-restrictions**. The first is usually the reason: a subagent can read fifty files and hand back one page.
+Tài liệu chính thức liệt kê bốn lợi ích: **cô lập ngữ cảnh**, **song song**, **chỉ dẫn chuyên biệt** và **giới hạn
+công cụ**. Lý do thường gặp nhất là cái đầu tiên: một subagent có thể đọc năm mươi file và trả về một trang.
 
-## Harness vs orchestrator
+## Harness và bộ điều phối
 
-- The **harness** runs one agent's loop: one car's engine.
-- An **orchestrator** (agent pool) runs many agents: dispatch, run in parallel or in sequence, collect, retry, stop,
-  enforce budgets. That is the fleet dispatcher.
+- **Harness** chạy vòng lặp của một agent: động cơ của một chiếc xe.
+- **Bộ điều phối** (orchestrator, nhóm agent) chạy nhiều agent: phân việc, chạy song song hoặc tuần tự, thu kết quả,
+  thử lại, dừng, áp hạn mức. Đó là người điều phối đội xe.
 
-Three levels of orchestration:
+Ba cấp điều phối:
 
-| Level | Who decides the plan | Examples | In the car |
+| Cấp | Ai quyết định kế hoạch | Ví dụ | Trong chiếc xe |
 |---|---|---|---|
-| Model-driven | The parent model, turn by turn | Subagents via the `Agent` tool | The lead driver phones for help |
-| Script-driven | A script the harness runs outside the conversation | Claude Code [dynamic workflows](https://code.claude.com/docs/en/workflows); Managed Agents multi-agent workflows | A route plan printed for the whole convoy |
-| Service-driven | Your own service | A job queue + workers on the Agent SDK (Chapter 19); Managed Agents sessions started by your backend | The taxi company's dispatch centre |
+| Do model | Model cha, từng lượt một | Subagent qua công cụ `Agent` | Tài xế chính gọi điện nhờ giúp |
+| Do kịch bản | Một kịch bản harness chạy bên ngoài hội thoại | [Dynamic workflows](https://code.claude.com/docs/en/workflows) của Claude Code; workflow nhiều agent của Managed Agents | Lộ trình in sẵn cho cả đoàn xe |
+| Do dịch vụ | Dịch vụ của riêng bạn | Hàng đợi job + worker trên Agent SDK (chương 19); session Managed Agents do backend của bạn khởi động | Trung tâm điều phối của hãng taxi |
 
-An agent **platform** always has the third level, because it must also handle users, tenants, budgets, audit and
-retries across many independent requests.
+Một **nền tảng** agent luôn có cấp thứ ba, vì nó còn phải lo người dùng, tenant, hạn mức, kiểm toán và thử lại cho rất
+nhiều yêu cầu độc lập.
 
-## Patterns
+## Các mẫu
 
-Anthropic describes five composable patterns
-([Building effective agents](https://www.anthropic.com/engineering/building-effective-agents)); the last two are the
-multi-agent ones:
+Anthropic mô tả năm mẫu có thể ghép với nhau
+([Building effective agents](https://www.anthropic.com/engineering/building-effective-agents)); hai mẫu cuối là mẫu
+nhiều agent:
 
-| Pattern | Shape | Use when |
+| Mẫu | Hình dạng | Dùng khi |
 |---|---|---|
-| Prompt chaining | A → B → C, with checks between steps | The steps are known in advance |
-| Routing | Classify, then send to a specialist | Inputs fall into clear categories |
-| Parallelization | Several calls at once, then combine (sectioning or voting) | Independent sub-tasks, or several opinions |
-| **Orchestrator-workers** | A lead splits the task and delegates pieces | The pieces are not known in advance |
-| **Evaluator-optimizer** | One agent produces, another grades, loop | There is a clear quality bar |
+| Prompt chaining (xâu chuỗi) | A → B → C, có kiểm tra giữa các bước | Các bước biết trước |
+| Routing (định tuyến) | Phân loại, rồi chuyển cho chuyên gia | Đầu vào chia thành các nhóm rõ ràng |
+| Parallelization (song song) | Nhiều lần gọi cùng lúc, rồi gộp (chia phần hoặc bỏ phiếu) | Việc con độc lập, hoặc cần nhiều ý kiến |
+| **Orchestrator-workers** (điều phối - thợ) | Một agent chính chia việc và giao từng phần | Các phần không biết trước |
+| **Evaluator-optimizer** (chấm - sửa) | Một agent làm, agent khác chấm, lặp lại | Có tiêu chuẩn chất lượng rõ ràng |
 
-In practice, four multi-agent shapes cover most needs:
+Trong thực tế, bốn hình dạng nhiều agent phủ gần hết nhu cầu:
 
-- **Fan-out / fan-in.** "Review these 12 services": one worker per service, then merge.
-- **Lead + specialists.** A lead plans; a researcher, a coder and a tester each get one part.
-- **Independent verifier.** A second agent, with no stake in the first one's answer, checks it (tests, review).
-- **Pipeline.** Spec → code → review → docs, each a separate agent with its own tools.
+- **Tỏa ra / gom lại.** "Review 12 service này": mỗi service một worker, rồi gộp.
+- **Trưởng nhóm + chuyên gia.** Trưởng nhóm lập kế hoạch; người nghiên cứu, người code và người test mỗi người nhận một
+  phần.
+- **Người kiểm tra độc lập.** Một agent thứ hai, không có quyền lợi gì trong câu trả lời của agent đầu, kiểm tra lại
+  (test, review).
+- **Dây chuyền.** Đặc tả → code → review → tài liệu, mỗi bước là một agent riêng với công cụ riêng.
 
-Anthropic's [multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system) is a
-detailed real example of lead + parallel workers, including what went wrong (too many agents for simple questions,
-duplicated work, vague briefs).
+[Hệ nghiên cứu nhiều agent](https://www.anthropic.com/engineering/multi-agent-research-system) của Anthropic là một ví
+dụ thật, chi tiết, về trưởng nhóm + các worker song song, kể cả những chỗ đã sai (quá nhiều agent cho câu hỏi đơn giản,
+làm trùng việc, bản giao việc mơ hồ).
 
-## When NOT to delegate
+## Khi nào KHÔNG nên giao việc
 
-Do it yourself when:
+Hãy tự làm khi:
 
-- the job is a handful of tool calls on known targets ("read these two files");
-- the next step depends tightly on every detail of the previous one;
-- the summary would lose exactly the detail you need;
-- you cannot afford the extra tokens: every subagent pays for its own system prompt and reads.
+- công việc chỉ là vài lần gọi công cụ vào mục tiêu đã biết ("đọc hai file này");
+- bước sau phụ thuộc chặt vào mọi chi tiết của bước trước;
+- bản tóm tắt sẽ làm mất đúng chi tiết bạn cần;
+- bạn không đủ tiền cho số token thêm: mỗi subagent trả tiền cho system prompt và những gì nó đọc.
 
-In the car: you do not send a second car to fetch something from the boot of your own.
+Trong chiếc xe: không ai cử một xe thứ hai đi lấy đồ trong cốp xe của chính mình.
 
-## How to write a brief
+## Cách viết bản giao việc
 
-A fresh subagent knows only what you write. A good brief has five parts:
+Một subagent mới chỉ biết những gì bạn viết. Bản giao việc tốt có năm phần:
 
 ```text
-GOAL      Find why test_login fails on CI but passes locally.
-CONTEXT   CI runs Python 3.12 in a container; locally 3.11. The failure is a timeout in
-          tests/test_auth.py::test_login after the dependency update in commit abc123.
-RULED OUT Network: the test uses a local fake server. Flakiness: it fails 10/10 on CI.
-SCOPE     Read-only. Do not change code. Look at tests/, auth/, and the CI config only.
-REPORT    The root cause in 3 sentences, the evidence (file:line), and a proposed fix.
-          If you are not sure, say what you would check next.
+MỤC TIÊU    Tìm vì sao test_login lỗi trên CI nhưng chạy được ở máy local.
+NGỮ CẢNH    CI chạy Python 3.12 trong container; local là 3.11. Lỗi là timeout ở
+            tests/test_auth.py::test_login sau khi cập nhật thư viện ở commit abc123.
+ĐÃ LOẠI TRỪ Mạng: test dùng server giả cục bộ. Chập chờn: lỗi 10/10 lần trên CI.
+PHẠM VI     Chỉ đọc. Không sửa code. Chỉ xem tests/, auth/ và cấu hình CI.
+BÁO CÁO     Nguyên nhân gốc trong 3 câu, bằng chứng (file:dòng), và đề xuất sửa.
+            Nếu không chắc, nói bước kiểm tra tiếp theo bạn sẽ làm.
 ```
 
-Two traps:
+Hai cái bẫy:
 
-- A delegated agent tends to **confirm the hypothesis it is handed**. Ask it to test the hypothesis, and to say if it
-  is wrong.
-- Ask for **evidence** (paths, lines, command output) in the report, so the parent can check instead of trust.
+- Agent được giao việc có xu hướng **xác nhận giả thuyết nó được đưa**. Hãy yêu cầu nó kiểm chứng giả thuyết, và nói rõ
+  nếu giả thuyết sai.
+- Yêu cầu **bằng chứng** (đường dẫn, dòng, output của lệnh) trong báo cáo, để agent cha kiểm tra được thay vì phải tin.
 
-## Keeping a tree under control
+## Giữ cây agent trong tầm kiểm soát
 
-| Control | How |
+| Kiểm soát | Cách làm |
 |---|---|
-| Depth | `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`; or give workers no `Agent` tool |
-| Width | `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`; batch large fan-outs |
-| Spend | `max_budget_usd` on the query (covers the tree); `maxTurns` per `AgentDefinition` |
-| Tools | A minimal `tools` list per worker |
-| Visibility | `SubagentStart` / `SubagentStop` hooks; `parent_tool_use_id` on stream messages (Chapter 9) |
-| Durability | Workers commit and push (or save artifacts) in small steps (Chapter 11) |
+| Độ sâu | `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`; hoặc không cho worker công cụ `Agent` |
+| Độ rộng | `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`; chia các đợt tỏa ra lớn thành từng lô |
+| Chi tiêu | `max_budget_usd` trên query (tính cho cả cây); `maxTurns` cho mỗi `AgentDefinition` |
+| Công cụ | Danh sách `tools` tối thiểu cho mỗi worker |
+| Quan sát | Hook `SubagentStart` / `SubagentStop`; `parent_tool_use_id` trên các message trong luồng (chương 9) |
+| Bền vững | Worker commit và push (hoặc lưu artifact) theo từng bước nhỏ (chương 11) |
 
-## Pitfalls
+## Lỗi thường gặp
 
-- **Cost is the sum of every agent.** Depth and fan-out multiply it.
-- **Summaries lose detail.** Ask for evidence, not conclusions.
-- **Duplicate work.** Two workers with overlapping briefs do the same reads.
-- **Lost work.** A delegated agent that stalls before saving loses everything (a real case in Chapter 11).
-- **Rate limits.** Very wide fan-outs can hit API rate limits; break them into batches
+- **Chi phí là tổng của mọi agent.** Độ sâu và độ rộng nhân nó lên.
+- **Tóm tắt làm mất chi tiết.** Hãy đòi bằng chứng, không đòi kết luận.
+- **Làm trùng việc.** Hai worker có bản giao việc chồng nhau sẽ đọc cùng những thứ giống nhau.
+- **Mất việc.** Một agent được giao việc bị treo trước khi lưu sẽ mất hết (một tình huống thật ở chương 11).
+- **Giới hạn tốc độ API.** Tỏa ra quá rộng có thể chạm rate limit của API; hãy chia thành lô
   ([hosting](https://code.claude.com/docs/en/agent-sdk/hosting)).
 
-## To write
-- A measured comparison: one agent vs lead + 3 workers on the same task (quality, time, tokens).
+## Cần viết
+- Một so sánh có đo đạc: một agent so với trưởng nhóm + 3 worker trên cùng một việc (chất lượng, thời gian, token).

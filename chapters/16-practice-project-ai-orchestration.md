@@ -1,40 +1,41 @@
-# 16. Practice project: ai-orchestration, an agent dashboard you build yourself
+# 16. Dự án thực hành: ai-orchestration, dashboard agent tự làm
 
-**Status:** Outline · **Goal:** learn how Claude agents really work by building the instrument panel that watches them.
+**Trạng thái:** Dàn ý · **Mục tiêu:** hiểu agent Claude thật sự hoạt động thế nào bằng cách tự xây táp-lô theo dõi
+chúng.
 
-> **In the car.** The fastest way to understand a car is to build its instrument panel: you have to learn what every
-> sensor reports, when the engine idles, where the fuel goes. Here you build the panel (and later a small dispatch
-> desk) for your own Claude agents. Lab 1 starts from [`code/hooks/observe.py`](../code/hooks/observe.py); Lab 11 is
-> the platform of [Chapter 19](19-build-a-minimal-platform.md).
+> **Trong chiếc xe.** Cách nhanh nhất để hiểu một chiếc xe là tự làm bảng đồng hồ cho nó: bạn phải học mỗi cảm biến
+> báo gì, khi nào máy chạy không tải, xăng đi đâu. Ở đây bạn làm táp-lô (và sau đó một bàn điều phối nhỏ) cho chính các
+> agent Claude của bạn. Lab 1 bắt đầu từ [`code/hooks/observe.py`](../code/hooks/observe.py); Lab 11 là nền tảng ở
+> [chương 19](19-build-a-minimal-platform.md).
 
-## Why this project
-Reading the docs explains agents; building a monitor for them shows how they behave: when a session waits for you,
-how subagents start and stop, where the tokens go, what hooks and transcripts contain, and how fragile delegated work
-can be. **ai-orchestration** is a small Python (stdlib) web app plus a PWA that does exactly that. Each stage below is a
-lab that maps to a chapter of this book.
+## Vì sao làm dự án này
+Đọc tài liệu giúp hiểu agent; tự xây màn hình theo dõi cho chúng giúp thấy chúng hành xử ra sao: khi nào một session
+chờ bạn, subagent bắt đầu và kết thúc thế nào, token đi đâu, hook và bản ghi chứa gì, và việc giao đi mong manh đến mức
+nào. **ai-orchestration** là một ứng dụng web Python nhỏ (chỉ thư viện chuẩn) cộng một PWA làm đúng những việc đó. Mỗi
+giai đoạn dưới đây là một bài lab ứng với một chương của sách.
 
-## Labs
+## Các bài lab
 
-| Lab | Build | You learn (chapter) |
+| Lab | Xây | Bạn học được (chương) |
 |---|---|---|
-| 1 | An observer hook that writes `session id + agent id + event + time` to a local log | Hooks, lifecycle events, zero-token observability (8) |
-| 2 | Read the session transcripts → token usage per session and per subagent | The agent loop and its cost (1, 10) |
-| 3 | A projector → a **Live Map**: sessions with state (running / waiting for you / idle) and their subagents | Agent types, fork vs fresh, subagent lifecycles (3, 4) |
-| 4 | History + SQLite store, with tests | Sessions, persistence, reliability (11, 12) |
-| 5 | Alerts and a System page (host health from journald) | Observability, what deserves an alert (9) |
-| 6 | Put it online behind an identity proxy (JWT checked at the origin), as a PWA for mobile | Guardrails at the environment layer (7) |
-| 7 | Compare with the official views: Agent view, `/usage`, Remote Control, OpenTelemetry | What Claude already offers (9, 13) |
-| 8 | Fix nested agents: draw parent → child → grandchild using OTel `parent_agent_id` (or `claude agents --json`), with depth-3 tests | Multi-agent trees (4, 9) |
-| 9 | Admin tab: a web terminal with full privileges, plus warning → log shortcut → fix | Security design for powerful tools (7, 15) |
-| 10 | Front-end plugins: install/uninstall tabs, sandboxed in iframes | Extensibility and isolation (6, 7) |
-| 11 | An **agent runner** on the Claude Agent SDK: start, budget and stop agents from the dashboard | Harness vs orchestrator, the SDK in practice (2, 4, 10) |
+| 1 | Một hook quan sát ghi `session id + agent id + sự kiện + thời gian` vào log cục bộ | Hook, sự kiện vòng đời, quan sát không tốn token (8) |
+| 2 | Đọc bản ghi session → lượng token theo session và theo subagent | Vòng lặp agent và chi phí của nó (1, 10) |
+| 3 | Một bộ chiếu → **Live Map**: các session với trạng thái (đang chạy / chờ bạn / rảnh) và subagent của chúng | Loại agent, fork hay mới, vòng đời subagent (3, 4) |
+| 4 | Lịch sử + kho SQLite, có test | Session, lưu bền, độ tin cậy (11, 12) |
+| 5 | Cảnh báo và trang System (sức khỏe máy chủ từ journald) | Quan sát, cái gì đáng cảnh báo (9) |
+| 6 | Đưa lên mạng sau một identity proxy (JWT được kiểm tra ở origin), dưới dạng PWA cho điện thoại | Guardrail ở lớp môi trường (7) |
+| 7 | So sánh với các màn hình chính thức: Agent view, `/usage`, Remote Control, OpenTelemetry | Claude đã cho sẵn những gì (9, 13) |
+| 8 | Sửa agent lồng nhau: vẽ cha → con → cháu bằng `parent_agent_id` của OTel (hoặc `claude agents --json`), có test độ sâu 3 | Cây nhiều agent (4, 9) |
+| 9 | Tab Admin: terminal web đầy đủ quyền, cộng cảnh báo → lối tắt tới log → sửa | Thiết kế bảo mật cho công cụ quyền lực (7, 15) |
+| 10 | Plugin giao diện: cài/gỡ tab, sandbox trong iframe | Khả năng mở rộng và cô lập (6, 7) |
+| 11 | Một **bộ chạy agent** trên Claude Agent SDK: khởi động, đặt ngân sách và dừng agent từ dashboard | Harness và bộ điều phối, SDK trong thực tế (2, 4, 10) |
 
-## Principles to keep while building
-- The dashboard observes; it does not run agents (until Lab 11, as a separate service).
-- Read-only by default; anything that acts gets its own process, authentication, kill switch and audit.
-- Small commits; every lab ends with tests.
-- Use agents to build it, and watch them in the dashboard as you go: the project observes its own construction.
+## Nguyên tắc giữ trong lúc xây
+- Dashboard quan sát; nó không chạy agent (cho tới Lab 11, dưới dạng một dịch vụ riêng).
+- Mặc định chỉ đọc; thứ gì có hành động thì có tiến trình, xác thực, nút dừng khẩn và kiểm toán riêng.
+- Commit nhỏ; mỗi lab kết thúc bằng test.
+- Dùng agent để xây nó, và theo dõi chúng trên dashboard trong lúc làm: dự án quan sát chính quá trình xây dựng nó.
 
-## To write
-- Starter code and tests for Labs 1-3.
-- Screenshots of the Live Map at each stage.
+## Cần viết
+- Code khởi đầu và test cho Lab 1-3.
+- Ảnh chụp Live Map ở từng giai đoạn.

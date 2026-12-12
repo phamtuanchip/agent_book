@@ -1,65 +1,68 @@
-# 5. Context engineering
+# 5. Kỹ thuật ngữ cảnh
 
-**Status:** Draft · **Goal:** the reader controls what the model sees, and so its quality and its cost.
+**Trạng thái:** Nháp · **Mục tiêu:** người đọc kiểm soát được những gì model nhìn thấy, và qua đó kiểm soát chất lượng
+và chi phí.
 
-> **In the car.** The driver sees only what is in front of the windscreen, in the mirrors and in the papers on the
-> passenger seat. A windscreen covered in sticky notes hides the road. A good fleet gives each driver a short handbook
-> in the glovebox, specialist manuals they take out only when needed, a logbook for things that must be remembered
-> between trips, and a habit of summarizing a long trip so far before carrying on.
+> **Trong chiếc xe.** Tài xế chỉ thấy những gì ở trước kính chắn gió, trong gương và trong giấy tờ để trên ghế phụ. Kính
+> chắn gió dán đầy giấy nhớ thì che mất con đường. Một đội xe tốt cho mỗi tài xế một sổ tay ngắn trong hộc găng tay,
+> các sách hướng dẫn chuyên đề chỉ lấy ra khi cần, một sổ nhật ký cho những gì phải nhớ giữa các chuyến, và thói quen
+> tóm tắt chặng đường dài đã đi trước khi đi tiếp.
 
-## Why context is the whole game
+## Vì sao ngữ cảnh là tất cả
 
-The model knows nothing about your project except what is in its **context window** on this turn: the system prompt,
-tool definitions, instruction files, the conversation, and every tool result so far. Two consequences:
+Model không biết gì về dự án của bạn ngoài những gì nằm trong **cửa sổ ngữ cảnh** ở lượt này: system prompt, định
+nghĩa công cụ, các file chỉ dẫn, hội thoại, và mọi kết quả công cụ đến giờ. Hai hệ quả:
 
-- **Quality**: missing facts lead to guesses; contradictory or noisy facts lead to worse answers. Anthropic calls
-  context "a critical but finite resource" and notes that recall degrades as the context grows
+- **Chất lượng**: thiếu thông tin dẫn đến đoán mò; thông tin mâu thuẫn hoặc nhiễu dẫn đến câu trả lời tệ hơn.
+  Anthropic gọi ngữ cảnh là "a critical but finite resource" (tài nguyên then chốt nhưng có hạn) và lưu ý rằng khả
+  năng nhớ lại giảm dần khi ngữ cảnh lớn lên
   ([Effective context engineering](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents)).
-- **Cost**: every token in the context is billed again on every turn (Chapter 1).
+- **Chi phí**: mỗi token trong ngữ cảnh bị tính tiền lại ở mỗi lượt (chương 1).
 
-**Context engineering** is choosing what goes in, when, and what comes out. The guiding idea from the same article:
-find "the smallest possible set of high-signal tokens" for the task.
+**Kỹ thuật ngữ cảnh** (context engineering) là việc chọn cái gì được đưa vào, khi nào, và cái gì được bỏ ra. Ý tưởng
+dẫn đường từ cùng bài viết: tìm "the smallest possible set of high-signal tokens" (tập token nhỏ nhất có tín hiệu cao
+nhất) cho nhiệm vụ.
 
-## What fills the context (Agent SDK / Claude Code)
+## Cái gì lấp đầy ngữ cảnh (Agent SDK / Claude Code)
 
-From the [agent loop docs](https://code.claude.com/docs/en/agent-sdk/agent-loop):
+Theo [tài liệu agent loop](https://code.claude.com/docs/en/agent-sdk/agent-loop):
 
-| Source | When it loads | Impact |
+| Nguồn | Khi nào được nạp | Ảnh hưởng |
 |---|---|---|
-| System prompt | Every request | Small, fixed, cached |
-| CLAUDE.md files | Session start | In every request, cached |
-| Tool definitions | Every request for core tools; MCP tools on demand via tool search | Many tools = big fixed cost |
-| Skill descriptions | Session start | Short; full skill loads only when used |
-| Conversation history | Grows every turn | Usually the biggest part |
+| System prompt | Mỗi yêu cầu | Nhỏ, cố định, được cache |
+| Các file CLAUDE.md | Đầu session | Có trong mọi yêu cầu, được cache |
+| Định nghĩa công cụ | Mỗi yêu cầu với công cụ lõi; công cụ MCP nạp khi cần qua tool search | Nhiều công cụ = chi phí cố định lớn |
+| Mô tả skill | Đầu session | Ngắn; skill đầy đủ chỉ nạp khi dùng |
+| Lịch sử hội thoại | Lớn dần mỗi lượt | Thường là phần lớn nhất |
 
-## The toolbox
+## Hộp đồ nghề
 
-| Tool | What it is | In the car |
+| Công cụ | Là gì | Trong chiếc xe |
 |---|---|---|
-| **CLAUDE.md** | Standing instructions loaded into every session, at user, project and folder level ([memory](https://code.claude.com/docs/en/memory)) | The handbook in the glovebox |
-| **Skills** | A folder with a `SKILL.md` (name, description, instructions) plus scripts or references; only the description loads up front, the rest when the task matches ([skills](https://code.claude.com/docs/en/skills), [Agent Skills](https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills)) | A specialist manual taken out when needed |
-| **Memory** | Notes kept across sessions: Claude Code's auto memory; on the API the memory tool (`memory_20250818`) where your code stores the files | The logbook |
-| **Compaction** | Summarizing older history when the context gets long; the SDK emits a `compact_boundary` message | Writing "trip so far" on one page |
-| **Context editing** (API, beta) | Clearing old tool results or thinking blocks before the model sees them | Throwing away old receipts |
-| **Subagents** | Doing a reading-heavy job in a separate context and returning a summary (Chapter 4) | Sending a courier |
-| **Plan mode** | Exploring and agreeing a plan before any edit | Planning the route before starting the engine |
-| **Prompt caching** | Re-using a stable prefix at a lower price ([docs](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)) | A season pass for the daily road |
+| **CLAUDE.md** | Chỉ dẫn thường trực nạp vào mọi session, ở cấp người dùng, dự án và thư mục ([memory](https://code.claude.com/docs/en/memory)) | Sổ tay trong hộc găng tay |
+| **Skill** | Một thư mục có `SKILL.md` (tên, mô tả, chỉ dẫn) cộng script hoặc tài liệu tham khảo; chỉ phần mô tả nạp lúc đầu, phần còn lại nạp khi nhiệm vụ khớp ([skills](https://code.claude.com/docs/en/skills), [Agent Skills](https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills)) | Sách chuyên đề lấy ra khi cần |
+| **Memory** | Ghi chú giữ qua các session: auto memory của Claude Code; trên API là memory tool (`memory_20250818`) trong đó code của bạn lưu các file | Sổ nhật ký |
+| **Compaction** | Tóm tắt lịch sử cũ khi ngữ cảnh dài ra; SDK phát message `compact_boundary` | Viết "chặng đã đi" trên một trang |
+| **Context editing** (API, beta) | Xóa kết quả công cụ cũ hoặc khối thinking trước khi model nhìn thấy | Vứt bớt hóa đơn cũ |
+| **Subagent** | Làm việc cần đọc nhiều trong một ngữ cảnh riêng và trả về bản tóm tắt (chương 4) | Cử người giao hàng |
+| **Plan mode** | Khám phá và thống nhất kế hoạch trước mọi chỉnh sửa | Vạch lộ trình trước khi nổ máy |
+| **Prompt caching** | Dùng lại phần đầu ổn định với giá thấp hơn ([tài liệu](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)) | Vé tháng cho con đường hằng ngày |
 
-## What goes where
+## Cái gì để ở đâu
 
-| Kind of information | Put it in | Why |
+| Loại thông tin | Đặt ở | Vì sao |
 |---|---|---|
-| Rules for every task in this repo (build command, style, "never commit secrets") | Project **CLAUDE.md** | Loaded every time, survives compaction |
-| Your personal preferences across projects | User CLAUDE.md | Same, but only for you |
-| A procedure used sometimes (release steps, writing a migration, a report format) | A **skill** | Costs almost nothing until used |
-| Who this agent is and how it works | The **agent's system prompt** (Chapter 3) | Specific to one role |
-| Facts discovered during work that must survive the session | **Memory** or a file in the repo | Not lost when the session ends |
-| The task itself and its acceptance criteria | The **prompt** | Changes every time |
-| Big reference material (API docs, logs) | A file the agent reads on demand, or a subagent | Do not pay for it on every turn |
+| Luật cho mọi việc trong repo này (lệnh build, phong cách, "không bao giờ commit khóa bí mật") | **CLAUDE.md** của dự án | Nạp mỗi lần, sống sót qua compaction |
+| Sở thích cá nhân của bạn qua mọi dự án | CLAUDE.md của người dùng | Như trên, nhưng chỉ cho bạn |
+| Một quy trình thỉnh thoảng mới dùng (các bước phát hành, viết migration, mẫu báo cáo) | Một **skill** | Gần như không tốn gì cho đến khi dùng |
+| Agent này là ai và làm việc thế nào | **System prompt của agent** (chương 3) | Riêng cho một vai trò |
+| Sự thật phát hiện trong lúc làm, cần giữ sau khi session kết thúc | **Memory** hoặc một file trong repo | Không mất khi session kết thúc |
+| Bản thân nhiệm vụ và tiêu chí nghiệm thu | **Prompt** | Mỗi lần mỗi khác |
+| Tài liệu tham khảo lớn (tài liệu API, log) | Một file agent đọc khi cần, hoặc một subagent | Đừng trả tiền cho nó ở mọi lượt |
 
-Persistent rules belong in CLAUDE.md rather than the first prompt: compaction may summarize the first prompt away,
-while CLAUDE.md is re-injected on every request ([agent loop](https://code.claude.com/docs/en/agent-sdk/agent-loop)).
-You can even tell the compactor what to keep:
+Luật lâu dài nên nằm trong CLAUDE.md thay vì prompt đầu tiên: compaction có thể tóm tắt mất prompt đầu tiên, còn
+CLAUDE.md được đưa lại vào mỗi yêu cầu ([agent loop](https://code.claude.com/docs/en/agent-sdk/agent-loop)). Bạn còn
+có thể dặn bộ nén giữ lại những gì:
 
 ```markdown
 # Summary instructions
@@ -71,55 +74,57 @@ When summarizing this conversation, always preserve:
 - Decisions made and the reasoning behind them
 ```
 
-## A good CLAUDE.md
+## Một CLAUDE.md tốt
 
-This book's own [CLAUDE.md](../CLAUDE.md) is a fair model: short, imperative, specific to the repo.
+Chính [CLAUDE.md](../CLAUDE.md) của cuốn sách này là một mẫu khá ổn: ngắn, dạng mệnh lệnh, cụ thể cho repo.
 
-- **Short**: under a page. Every line is paid for on every turn.
-- **Specific**: "run `pytest -q` before committing", not "write good code".
-- **Consistent**: one rule per topic. Contradictory rules ("always ask" / "never stop to ask") make behaviour worse
-  and harder to debug.
-- **Pointers, not copies**: "see docs/release.md for the release steps" instead of pasting them.
-- **Maintained**: review it like code; delete rules the project has outgrown.
+- **Ngắn**: dưới một trang. Mỗi dòng đều bị tính tiền ở mọi lượt.
+- **Cụ thể**: "chạy `pytest -q` trước khi commit", không phải "viết code tốt".
+- **Nhất quán**: mỗi chủ đề một luật. Luật mâu thuẫn ("luôn hỏi" / "đừng bao giờ dừng lại hỏi") làm hành vi tệ hơn và
+  khó gỡ lỗi hơn.
+- **Trỏ tới, không chép lại**: "xem docs/release.md để biết các bước phát hành" thay vì dán chúng vào.
+- **Được bảo trì**: review như code; xóa những luật dự án đã vượt qua.
 
-## Prompt caching: why a stable prefix matters
+## Prompt caching: vì sao phần đầu ổn định quan trọng
 
-The API caches by **exact prefix**: tools, then system, then messages. Any byte that changes early in the request
-invalidates everything after it. Practical rules
+API cache theo **phần đầu chính xác**: công cụ, rồi system, rồi messages. Bất kỳ byte nào thay đổi ở đầu yêu cầu đều
+làm mất hiệu lực mọi thứ sau nó. Quy tắc thực tế
 ([prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)):
 
-- Put stable content first (system prompt, tool list, instruction files); put changing content (the task, timestamps,
-  IDs) after it.
-- Do not put the current time or a random ID in the system prompt.
-- Keep the tool list in a fixed order; adding or removing a tool mid-session breaks the cache.
-- Check `usage.cache_read_input_tokens` in responses: zero on repeated requests means something invalidates the prefix.
+- Đặt nội dung ổn định trước (system prompt, danh sách công cụ, file chỉ dẫn); đặt nội dung thay đổi (nhiệm vụ, dấu
+  thời gian, ID) sau.
+- Đừng đặt giờ hiện tại hay ID ngẫu nhiên vào system prompt.
+- Giữ danh sách công cụ theo thứ tự cố định; thêm hoặc bớt công cụ giữa session làm vỡ cache.
+- Xem `usage.cache_read_input_tokens` trong phản hồi: bằng 0 ở các yêu cầu lặp lại nghĩa là có gì đó làm mất hiệu lực
+  phần đầu.
 
-Claude Code and the Agent SDK cache the system prompt, tool definitions and CLAUDE.md automatically.
+Claude Code và Agent SDK tự động cache system prompt, định nghĩa công cụ và CLAUDE.md.
 
-## A context budget for one agent
+## Ngân sách ngữ cảnh cho một agent
 
-Before you ship an agent, write down its budget, like a fuel plan:
+Trước khi đưa một agent vào dùng, hãy viết ra ngân sách của nó, như một kế hoạch nhiên liệu:
 
 ```text
-system prompt        3,000
-tool definitions     5,000   (8 tools; MCP tools deferred through tool search)
-CLAUDE.md            1,500
-skills (descriptions)  500
-task                   500
-----------------------------
-fixed per turn      10,500   cached after the first turn
-growth per turn     ~2,000   keep tool outputs short: head/tail logs, grep before read
-compaction at       the harness default; long reads go to a subagent
+system prompt         3.000
+định nghĩa công cụ    5.000   (8 công cụ; công cụ MCP hoãn nạp qua tool search)
+CLAUDE.md             1.500
+skill (mô tả)           500
+nhiệm vụ                500
+-----------------------------
+cố định mỗi lượt     10.500   được cache sau lượt đầu
+tăng mỗi lượt        ~2.000   giữ output công cụ ngắn: head/tail log, grep trước khi đọc
+nén khi               theo mặc định của harness; việc đọc dài giao cho subagent
 ```
 
-## Pitfalls
+## Lỗi thường gặp
 
-- **Dumping everything** into CLAUDE.md "just in case".
-- **Huge tool outputs**: a 5,000-line log read once stays for every later turn. Use `grep`, `head`, `tail`.
-- **Too many tools**: each definition costs tokens and makes the choice harder. Defer or remove them (Chapter 6).
-- **Instructions only in the first message** of a long session: they may be compacted away.
-- **Cache breakers**: a timestamp in the system prompt, a shuffled tool list.
+- **Đổ mọi thứ** vào CLAUDE.md "cho chắc".
+- **Output công cụ khổng lồ**: một file log 5.000 dòng đọc một lần sẽ ở lại cho mọi lượt sau. Hãy dùng `grep`, `head`,
+  `tail`.
+- **Quá nhiều công cụ**: mỗi định nghĩa tốn token và làm việc chọn khó hơn. Hãy hoãn nạp hoặc bỏ bớt (chương 6).
+- **Chỉ dẫn chỉ có trong message đầu tiên** của một session dài: chúng có thể bị nén mất.
+- **Thứ làm vỡ cache**: dấu thời gian trong system prompt, danh sách công cụ bị xáo trộn.
 
-## To write
-- A before/after measurement: the same task with a bloated and a trimmed CLAUDE.md (tokens, quality).
-- A skill example with a script, tested.
+## Cần viết
+- Một phép đo trước/sau: cùng một việc với CLAUDE.md phình to và CLAUDE.md đã cắt gọn (token, chất lượng).
+- Một ví dụ skill có script, đã test.

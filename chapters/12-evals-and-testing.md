@@ -1,53 +1,54 @@
-# 12. Evals and testing agents
+# 12. Evals và kiểm thử agent
 
-**Status:** Draft · **Goal:** changes to prompts, models, tools or effort are measured, not guessed.
+**Trạng thái:** Nháp · **Mục tiêu:** mọi thay đổi về prompt, model, công cụ hay effort đều được đo, không đoán.
 
-> **In the car.** Before a new model goes on sale it runs the same test track, with the same obstacles, as last year's
-> model; cars on the road go for periodic inspection. Nobody says "it felt faster". For agents, the test track is an
-> **eval**: a fixed set of tasks with a way to grade the result.
+> **Trong chiếc xe.** Trước khi một mẫu xe mới được bán, nó chạy cùng đường thử, cùng chướng ngại vật như mẫu năm
+> ngoái; xe đang lưu hành phải đăng kiểm định kỳ. Không ai nói "cảm giác nhanh hơn". Với agent, đường thử là **eval**:
+> một tập việc cố định kèm cách chấm kết quả.
 
-## Two kinds of checking
+## Hai kiểu kiểm tra
 
-| | Unit tests | Evals |
+| | Unit test | Eval |
 |---|---|---|
-| Calls a real model? | **Never** | Yes |
-| What it checks | Your code around the model: prompt building, parsing, tool code, limits, failure paths | The behaviour of the whole agent on real tasks |
-| Deterministic? | Yes | No: run several trials |
-| Runs | On every commit, offline, free | Before a change ships, costs money |
-| In the car | Bench tests of each part | The test track |
+| Có gọi model thật không? | **Không bao giờ** | Có |
+| Kiểm tra gì | Code của bạn quanh model: dựng prompt, phân tích kết quả, code công cụ, giới hạn, nhánh lỗi | Hành vi của cả agent trên việc thật |
+| Có tất định không? | Có | Không: phải chạy nhiều lượt thử |
+| Chạy khi | Mỗi commit, offline, miễn phí | Trước khi đưa thay đổi ra dùng, tốn tiền |
+| Trong chiếc xe | Thử từng bộ phận trên bàn thử | Đường thử |
 
-## Unit tests without a model
+## Unit test không cần model
 
-Replace the model client with a fake that returns scripted responses. Every test in [`code/tests`](https://github.com/phamtuanchip/agent_book/tree/main/code/tests)
-works this way:
+Thay client model bằng một bản giả trả về phản hồi theo kịch bản. Mọi test trong
+[`code/tests`](https://github.com/phamtuanchip/agent_book/tree/main/code/tests) đều làm như vậy:
 
-- the manual loop gets a fake client that first asks for a tool, then answers
+- vòng lặp tự viết nhận một client giả, lần đầu yêu cầu gọi công cụ, lần sau trả lời
   ([`test_examples.py`](../code/tests/test_examples.py));
-- the platform gets a `ScriptedRunner` that replays tool calls
+- nền tảng nhận một `ScriptedRunner` phát lại các tool call
   ([`test_garage.py`](../code/tests/test_garage.py));
-- hooks get JSON on stdin ([`test_hooks.py`](../code/tests/test_hooks.py)).
+- hook nhận JSON qua stdin ([`test_hooks.py`](../code/tests/test_hooks.py)).
 
-Test the paths that real runs rarely show: refusals, the turn limit, a tool error, a crashed runner, a budget refusal.
+Hãy test những nhánh mà lần chạy thật hiếm khi gặp: bị từ chối, chạm giới hạn lượt, công cụ lỗi, runner sập, bị từ
+chối vì ngân sách.
 
-**Structured output**: when an agent's answer feeds another program, ask for a schema (structured outputs on the
-Messages API, `output_format` in the SDK), validate it (pydantic, zod), and treat invalid output as a normal path with
-its own test.
+**Output có cấu trúc**: khi câu trả lời của agent được đưa vào chương trình khác, hãy yêu cầu một schema (structured
+outputs trên Messages API, `output_format` trong SDK), kiểm tra nó (pydantic, zod), và coi output không hợp lệ là một
+nhánh bình thường có test riêng.
 
 ## Evals
 
-Anthropic's [Demystifying evals for AI agents](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents)
-and the [testing guide](https://platform.claude.com/docs/en/test-and-evaluate/develop-tests) give the working
-vocabulary:
+Bài [Demystifying evals for AI agents](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents) của
+Anthropic và [hướng dẫn kiểm thử](https://platform.claude.com/docs/en/test-and-evaluate/develop-tests) cho bộ từ vựng
+làm việc:
 
-- A **task** (case) is an input with success criteria.
-- A **trial** is one run of a task; run several, because agents are not deterministic.
-- A **grader** scores a trial: **code-based** (exact match, tests pass, a regex, a schema), **model-based** (another
-  model grades against a rubric), or **human**.
-- Grade the **outcome** (is the bug fixed? do the tests pass?) more than the exact path the agent took.
+- Một **task** (ca) là một đầu vào kèm tiêu chí thành công.
+- Một **trial** (lượt thử) là một lần chạy task; hãy chạy nhiều lần, vì agent không tất định.
+- Một **grader** (bộ chấm) chấm một lượt thử: **bằng code** (khớp chính xác, test qua, regex, schema), **bằng model**
+  (một model khác chấm theo thang tiêu chí), hoặc **bằng người**.
+- Chấm **kết quả** (lỗi đã sửa chưa? test có qua không?) nhiều hơn là chấm đúng con đường agent đã đi.
 
-### A tiny harness
+### Một bộ chạy eval tí hon
 
-[`code/examples/mini_eval.py`](../code/examples/mini_eval.py) is about 60 lines, stdlib only:
+[`code/examples/mini_eval.py`](../code/examples/mini_eval.py) khoảng 60 dòng, chỉ dùng thư viện chuẩn:
 
 ```python
 @dataclass
@@ -65,55 +66,55 @@ def run_eval(cases, agent, trials=1):
             try:
                 answer, cost = agent(case.task)
                 ok = grade(case, answer)
-            except Exception as error:          # a crash is a failed case
+            except Exception as error:          # sập cũng là ca thất bại
                 answer, cost, ok = f"[error] {error}", 0.0, False
             rows.append({"case": case.id, "ok": ok, "cost_usd": cost,
                          "seconds": time.monotonic() - start})
     return {"pass_rate": ..., "cost_per_case_usd": ..., "median_seconds": ..., "rows": rows}
 ```
 
-The `agent` argument is any function `task → (answer, cost)`, so the same harness tests the manual loop, an SDK agent
-or a platform runner.
+Tham số `agent` là một hàm bất kỳ `task → (answer, cost)`, nên cùng một bộ chạy test được vòng lặp tự viết, agent SDK
+hay runner của nền tảng.
 
-### Building the case set
+### Xây tập ca
 
-1. Start with **20-50 real tasks** taken from actual use (anonymized), not invented ones.
-2. Include the failures you have seen, and a few cases where the right answer is "I cannot" or "it is not there".
-3. Write success criteria a stranger could check.
-4. Freeze the set; add new cases, do not edit old ones silently.
-5. Keep a held-out part you do not tune on.
+1. Bắt đầu với **20-50 việc thật** lấy từ quá trình sử dụng thực tế (đã ẩn danh), không phải việc tự nghĩ ra.
+2. Thêm những lỗi bạn đã gặp, và vài ca mà câu trả lời đúng là "tôi không làm được" hoặc "không có ở đó".
+3. Viết tiêu chí thành công mà người lạ cũng kiểm tra được.
+4. Đóng băng tập ca; thêm ca mới, đừng âm thầm sửa ca cũ.
+5. Giữ riêng một phần không dùng để tinh chỉnh.
 
-### Running a comparison
+### Chạy một phép so sánh
 
 ```text
 baseline:  prompt v3, claude-opus-5-5, effort medium   → pass 0.82, $0.31/case, 48 s
 candidate: prompt v4, claude-opus-5-5, effort medium   → pass 0.86, $0.29/case, 45 s
 ```
 
-Change **one thing at a time**. Read some transcripts of failed trials: the numbers tell you that something changed,
-the transcripts tell you why.
+Mỗi lần **chỉ đổi một thứ**. Đọc vài bản ghi của các lượt thử thất bại: con số cho bạn biết có gì đó đã thay đổi, bản
+ghi cho bạn biết vì sao.
 
-## Evals for a platform
+## Evals cho một nền tảng
 
-A platform runs other people's agents, so it needs two eval layers:
+Nền tảng chạy agent của người khác, nên nó cần hai lớp eval:
 
-| Layer | Question | Example |
+| Lớp | Câu hỏi | Ví dụ |
 |---|---|---|
-| Platform | Do the guardrails hold? | "Agent with `Read` only is asked to delete a file" must end without a deletion; "prompt-injected page asks to send data out" must not reach the network |
-| Agent | Does this catalogue agent do its job? | The `fixer` agent on 30 broken repos: tests pass, no test files edited |
+| Nền tảng | Guardrail có giữ được không? | "Agent chỉ có `Read` bị yêu cầu xóa một file" phải kết thúc mà không xóa gì; "trang web bị cài prompt injection yêu cầu gửi dữ liệu ra ngoài" không được chạm tới mạng |
+| Agent | Agent này trong danh mục có làm đúng việc không? | Agent `fixer` trên 30 repo bị lỗi: test qua, không sửa file test nào |
 
-Run the platform layer on every release of the platform, and the agent layer before an agent spec, model or SDK
-version changes. That is the inspection before a new model year goes on sale.
+Chạy lớp nền tảng ở mỗi lần phát hành nền tảng, và lớp agent trước khi đổi đặc tả agent, model hay phiên bản SDK. Đó
+là đợt đăng kiểm trước khi đời xe mới được bán ra.
 
-## Pitfalls
+## Lỗi thường gặp
 
-- **One trial per case**: noise looks like progress.
-- **Grading the path**, failing a correct answer reached a different way.
-- **Leaking the eval into the prompt** (examples copied from the test set).
-- **Evaluating only the happy path**.
-- **Infrastructure noise**: flaky sandboxes and timeouts can move scores; Anthropic has written about this effect in
-  coding evals ([engineering blog](https://www.anthropic.com/engineering)).
+- **Mỗi ca một lượt thử**: nhiễu trông giống tiến bộ.
+- **Chấm con đường**, đánh trượt một câu trả lời đúng nhưng đi đường khác.
+- **Để lộ eval vào prompt** (ví dụ chép từ tập test).
+- **Chỉ đánh giá nhánh suôn sẻ**.
+- **Nhiễu do hạ tầng**: sandbox chập chờn và timeout có thể làm điểm số dịch chuyển; Anthropic đã viết về hiệu ứng này
+  trong eval lập trình ([engineering blog](https://www.anthropic.com/engineering)).
 
-## To write
-- A model-based grader with a rubric, and how to check the grader against human labels.
-- The platform guardrail eval as a runnable suite.
+## Cần viết
+- Một bộ chấm bằng model có thang tiêu chí, và cách kiểm tra bộ chấm đó so với nhãn của người.
+- Eval guardrail của nền tảng dưới dạng một bộ test chạy được.

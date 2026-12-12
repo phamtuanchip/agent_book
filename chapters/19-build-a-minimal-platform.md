@@ -1,37 +1,41 @@
-# 19. Build it: a minimal agent platform on the Claude Agent SDK
+# 19. Tự xây: nền tảng agent tối giản trên Claude Agent SDK
 
-**Status:** Draft · **Goal:** the reader builds, tests and extends a small but complete agent platform, `garage`,
-whose core does not depend on any vendor, with the Claude Agent SDK as its first workshop bay.
+**Trạng thái:** Nháp · **Mục tiêu:** người đọc tự xây, test và mở rộng một nền tảng agent nhỏ nhưng đầy đủ, `garage`,
+có phần lõi không phụ thuộc hãng nào, với Claude Agent SDK là khoang xưởng đầu tiên.
 
-> **In the car.** We open a small dealership with one showroom shelf, one booking desk, one logbook, one rule book and
-> a workshop that, for now, takes one brand of chassis. Everything is small, but every room of Chapter 18 exists, so
-> growing the business means enlarging rooms, not adding missing ones.
+> **Trong chiếc xe.** Ta mở một đại lý nhỏ với một kệ trưng bày, một quầy đặt chỗ, một sổ nhật ký, một quyển quy chế
+> và một xưởng mà, lúc này, chỉ nhận một thương hiệu khung gầm. Mọi thứ đều nhỏ, nhưng mọi phòng của chương 18 đều có,
+> nên khi mở rộng kinh doanh chỉ cần nới rộng các phòng, không phải thêm phòng còn thiếu.
 
-All code is in [`code/garage`](https://github.com/phamtuanchip/agent_book/tree/main/code/garage), under 500 lines of Python with stdlib only in the core, and tested in
-[`code/tests/test_garage.py`](../code/tests/test_garage.py).
+Toàn bộ code nằm ở [`code/garage`](https://github.com/phamtuanchip/agent_book/tree/main/code/garage), dưới 500 dòng
+Python, phần lõi chỉ dùng thư viện chuẩn, và được test trong [`code/tests/test_garage.py`](../code/tests/test_garage.py).
+Tên biến và chú thích trong code giữ tiếng Anh để khớp với SDK.
 
 ```text
 code/garage/
-├── contracts.py    AgentSpec, Job, Event, RunResult, Runner      (the platform's own types)
-├── catalog.py      load + validate agent specs from agents/*.json (the showroom)
-├── policy.py       bash_block_reason + an SDK PreToolUse hook     (the rule book)
-├── ledger.py       SQLite: jobs, events, spend                    (the logbook and accounts)
-├── dispatcher.py   submit (budget check) + run (bounded slots)    (the booking desk)
-├── runners.py      ClaudeSDKRunner, ScriptedRunner                (the workshop bays)
-├── __main__.py     python -m garage agents | run                  (a counter to talk to)
-└── agents/         reader.json, fixer.json                        (two vehicles)
+├── contracts.py    AgentSpec, Job, Event, RunResult, Runner      (kiểu dữ liệu riêng của nền tảng)
+├── catalog.py      nạp + kiểm tra đặc tả agent từ agents/*.json  (phòng trưng bày)
+├── policy.py       bash_block_reason + hook PreToolUse cho SDK   (quyển quy chế)
+├── ledger.py       SQLite: job, sự kiện, chi tiêu                (sổ nhật ký và kế toán)
+├── dispatcher.py   submit (kiểm tra ngân sách) + run (giới hạn chỗ) (quầy đặt chỗ)
+├── runners.py      ClaudeSDKRunner, ScriptedRunner               (các khoang xưởng)
+├── __main__.py     python -m garage agents | run                 (quầy giao tiếp)
+└── agents/         reader.json, fixer.json                       (hai chiếc xe)
 ```
 
-## Step 0: run it
+Sơ đồ [thiết kế chi tiết ở chương 18](18-agent-platform-architecture.md) ghi tên các module này bằng chữ vàng, để bạn
+thấy mỗi file nằm ở vùng nào.
+
+## Bước 0: chạy thử
 
 ```bash
 cd code
-python -m unittest discover -s tests            # offline, no key needed
-python -m garage agents                         # list the catalogue
-python -m garage run --fake "hello"             # a dry run with a scripted bay
+python -m unittest discover -s tests            # offline, không cần key
+python -m garage agents                         # liệt kê danh mục
+python -m garage run --fake "hello"             # chạy thử với khoang giả lập theo kịch bản
 ```
 
-The dry run prints the events of one job:
+Lần chạy thử in ra các sự kiện của một job:
 
 ```text
 job.queued     {'agent': 'reader'}
@@ -41,17 +45,17 @@ job.finished   {'ok': True, 'error': None, 'cost_usd': 0.01, 'turns': 2, 'sessio
 status: succeeded  tenant spend: $0.0100
 ```
 
-With the SDK installed and credentials set (`pip install claude-agent-sdk`, `ANTHROPIC_API_KEY`), drop `--fake` to run
-a real agent. The job's working folder starts empty; put files there first, or extend `run_job` (Step 7).
+Khi đã cài SDK và đặt thông tin xác thực (`pip install claude-agent-sdk`, `ANTHROPIC_API_KEY`), bỏ `--fake` để chạy
+một agent thật. Thư mục làm việc của job ban đầu trống; hãy đặt file vào trước, hoặc mở rộng `run_job` (bước 7).
 
-## Step 1: the contracts (vendor-free)
+## Bước 1: các hợp đồng (không phụ thuộc hãng)
 
-[`contracts.py`](../code/garage/contracts.py) defines the types from Chapter 18. The test of independence is simple:
-`grep -n claude_agent_sdk code/garage/*.py` finds it **only** in `runners.py`.
+[`contracts.py`](../code/garage/contracts.py) định nghĩa các kiểu dữ liệu từ chương 18. Phép thử tính độc lập rất đơn
+giản: `grep -n claude_agent_sdk code/garage/*.py` chỉ tìm thấy nó **duy nhất** trong `runners.py`.
 
-## Step 2: the showroom (catalogue)
+## Bước 2: phòng trưng bày (danh mục)
 
-An agent is a JSON file. The `reader`:
+Một agent là một file JSON. Agent `reader`:
 
 ```json
 {
@@ -65,14 +69,14 @@ An agent is a JSON file. The `reader`:
 }
 ```
 
-[`catalog.py`](../code/garage/catalog.py) refuses at load time anything the platform cannot govern: a bad name, an
-unknown tool, an effort level that does not exist, a budget or turn limit out of range, a duplicate name. Validation at
-the showroom is cheaper than an incident in the workshop.
+[`catalog.py`](../code/garage/catalog.py) từ chối ngay lúc nạp mọi thứ nền tảng không quản lý được: tên sai, công cụ
+lạ, mức effort không tồn tại, ngân sách hay giới hạn lượt ngoài khoảng cho phép, tên trùng. Kiểm tra ở phòng trưng bày
+rẻ hơn một sự cố trong xưởng.
 
-## Step 3: the rule book (policy)
+## Bước 3: quyển quy chế (chính sách)
 
-[`policy.py`](../code/garage/policy.py) keeps the rule as a plain function, `bash_block_reason(command)`, testable
-without any SDK, and wraps it in the SDK's PreToolUse hook shape:
+[`policy.py`](../code/garage/policy.py) giữ luật dưới dạng một hàm thuần, `bash_block_reason(command)`, test được mà
+không cần SDK, rồi bọc nó vào hình dạng hook PreToolUse của SDK:
 
 ```python
 def make_pre_tool_use_hook(emit):
@@ -90,53 +94,53 @@ def make_pre_tool_use_hook(emit):
     return pre_tool_use
 ```
 
-The hook does double duty: brake and trip recorder. Every tool call becomes an event in the ledger.
+Hook làm hai việc: phanh và hộp đen ghi hành trình. Mỗi tool call trở thành một sự kiện trong sổ cái.
 
-## Step 4: the logbook (ledger)
+## Bước 4: sổ nhật ký (sổ cái)
 
-[`ledger.py`](../code/garage/ledger.py) is three SQLite tables: `jobs`, `events` (append-only), `spend`. It answers
-the questions of Chapters 9, 10 and 14: what happened in job X, in which order; how much has tenant Y spent.
+[`ledger.py`](../code/garage/ledger.py) gồm ba bảng SQLite: `jobs`, `events` (chỉ ghi thêm), `spend`. Nó trả lời các
+câu hỏi của chương 9, 10 và 14: chuyện gì đã xảy ra trong job X, theo thứ tự nào; tenant Y đã tiêu bao nhiêu.
 
-For production, keep the same interface and move to PostgreSQL, or to an event stream plus a database.
+Khi lên production, giữ nguyên giao diện và chuyển sang PostgreSQL, hoặc sang một luồng sự kiện cộng cơ sở dữ liệu.
 
-## Step 5: the booking desk (dispatcher)
+## Bước 5: quầy đặt chỗ (bộ điều phối)
 
-[`dispatcher.py`](../code/garage/dispatcher.py) has two jobs:
+[`dispatcher.py`](../code/garage/dispatcher.py) có hai việc:
 
 ```python
 def submit(self, tenant, agent, prompt):
     spec = self.catalog.get(agent)
     if self.ledger.spent(tenant) + spec.max_budget_usd > self.tenant_budget_usd:
-        raise BudgetExceeded(...)           # refuse the trip before it starts
+        raise BudgetExceeded(...)           # từ chối chuyến đi trước khi nó bắt đầu
     job = self.ledger.create_job(tenant, agent, prompt)
     self.ledger.add_event(job.id, "job.queued", {"agent": agent})
     return job
 
 async def run_job(self, job):
-    workdir = self.workroot / job.tenant / job.id      # one folder per job
-    async with self.slots:                              # bounded concurrency
+    workdir = self.workroot / job.tenant / job.id      # mỗi job một thư mục
+    async with self.slots:                              # giới hạn số chạy đồng thời
         ...
         result = await self.runner.run(spec, job.prompt, str(workdir), emit)
-        # record cost + status; a crashing runner marks the job failed, the desk keeps working
+        # ghi chi phí + trạng thái; runner sập thì job bị đánh dấu failed, quầy vẫn làm việc tiếp
 ```
 
-The budget check uses the **worst case** (`max_budget_usd` of the spec), so a tenant cannot start more trips than it
-can pay for.
+Việc kiểm tra ngân sách dùng **trường hợp xấu nhất** (`max_budget_usd` của đặc tả), nên một tenant không thể khởi động
+nhiều chuyến hơn số tiền nó trả nổi.
 
-## Step 6: the first workshop bay (Claude Agent SDK)
+## Bước 6: khoang xưởng đầu tiên (Claude Agent SDK)
 
-[`runners.py`](../code/garage/runners.py) turns an `AgentSpec` into SDK options, applying the safe default from
-Chapter 7 and the multi-tenant switches from the hosting guide:
+[`runners.py`](../code/garage/runners.py) chuyển một `AgentSpec` thành tùy chọn SDK, áp dụng mặc định an toàn của
+chương 7 và các công tắc đa tenant từ hướng dẫn hosting:
 
 ```python
 ClaudeAgentOptions(
     system_prompt=spec.prompt,
     model=spec.model,
-    tools=list(spec.tools),              # the only built-ins this agent can see
-    allowed_tools=list(spec.tools),      # and they run without a prompt
-    permission_mode="dontAsk",           # nobody is there to approve: deny the rest
-    cwd=workdir,                         # one folder per job
-    setting_sources=[],                  # no CLAUDE.md or settings from the host
+    tools=list(spec.tools),              # công cụ dựng sẵn duy nhất agent này thấy
+    allowed_tools=list(spec.tools),      # và chúng chạy không cần hỏi
+    permission_mode="dontAsk",           # không ai ở đó để duyệt: từ chối phần còn lại
+    cwd=workdir,                         # mỗi job một thư mục
+    setting_sources=[],                  # không nạp CLAUDE.md hay cấu hình từ máy chủ
     env={"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"},
     max_turns=spec.max_turns,
     max_budget_usd=spec.max_budget_usd,
@@ -145,55 +149,54 @@ ClaudeAgentOptions(
 )
 ```
 
-It then iterates `query(...)`, keeps the `ResultMessage`, and maps it to a `RunResult`. Because a single-shot `query()`
-raises after an error result, the runner keeps the result it already received and only reports a process failure when
-no result arrived.
+Sau đó nó lặp qua `query(...)`, giữ `ResultMessage`, và chuyển thành `RunResult`. Vì `query()` đơn lẻ ném ngoại lệ sau
+một kết quả lỗi, runner giữ lại kết quả đã nhận và chỉ báo lỗi tiến trình khi không có kết quả nào tới.
 
-`ScriptedRunner` implements the same contract without a model. It is how the dispatcher, policy and ledger are tested,
-and how you demo the platform without spending money.
+`ScriptedRunner` cài đặt cùng hợp đồng mà không cần model. Đó là cách test bộ điều phối, chính sách và sổ cái, và cách
+demo nền tảng mà không tốn tiền.
 
-## Step 7: exercises to grow it
+## Bước 7: bài tập để mở rộng
 
-Each exercise adds one room from Chapter 18. Write the test first.
+Mỗi bài tập thêm một phòng của chương 18. Hãy viết test trước.
 
-| # | Exercise | Chapter |
+| # | Bài tập | Chương |
 |---|---|---|
-| 1 | **Prepare the workdir**: clone a repository for the tenant at a new branch before the run; push the branch after | 11, 13 |
-| 2 | **Wall-clock timeout**: wrap `runner.run` in `asyncio.wait_for`; record `job.timeout` | 11 |
-| 3 | **HTTP gateway**: `POST /jobs`, `GET /jobs/{id}`, `GET /jobs/{id}/events` (stdlib `http.server` or a framework); tenant from an auth header set by an identity proxy | 18 |
-| 4 | **Container per job**: run the SDK inside a container with an egress proxy; pass secrets through the proxy, not `env` | 7 |
-| 5 | **Session store**: add a `SessionStore` so a job can resume on another worker | 11 |
-| 6 | **Approval**: a `fixer` result becomes a draft; `POST /jobs/{id}/approve` performs the merge | 14 |
-| 7 | **Live tree**: emit `SubagentStart`/`SubagentStop` events and draw the agent tree | 9, 16 |
-| 8 | **Eval lane**: run `mini_eval` against each catalogue agent in CI | 12 |
-| 9 | **Second bay**: a `ManagedAgentsRunner` or another vendor's runner; choose per spec with a `runner` field | 2, 17, 18 |
-| 10 | **Per-tenant policy**: rules loaded per tenant (e.g. "no Bash at all") | 7, 14 |
+| 1 | **Chuẩn bị thư mục làm việc**: clone repo của tenant sang một nhánh mới trước khi chạy; push nhánh sau khi chạy | 11, 13 |
+| 2 | **Timeout theo đồng hồ**: bọc `runner.run` trong `asyncio.wait_for`; ghi `job.timeout` | 11 |
+| 3 | **HTTP gateway**: `POST /jobs`, `GET /jobs/{id}`, `GET /jobs/{id}/events` (`http.server` của thư viện chuẩn hoặc một framework); tenant lấy từ header xác thực do identity proxy đặt | 18 |
+| 4 | **Container mỗi job**: chạy SDK trong container có proxy mạng ra; truyền khóa bí mật qua proxy, không qua `env` | 7 |
+| 5 | **Kho session**: thêm một `SessionStore` để job tiếp tục được trên worker khác | 11 |
+| 6 | **Duyệt**: kết quả của `fixer` thành bản nháp; `POST /jobs/{id}/approve` thực hiện merge | 14 |
+| 7 | **Cây trực tiếp**: phát sự kiện `SubagentStart`/`SubagentStop` và vẽ cây agent | 9, 16 |
+| 8 | **Làn eval**: chạy `mini_eval` cho từng agent trong danh mục trên CI | 12 |
+| 9 | **Khoang thứ hai**: một `ManagedAgentsRunner` hoặc runner của hãng khác; chọn theo đặc tả bằng trường `runner` | 2, 17, 18 |
+| 10 | **Chính sách theo tenant**: nạp luật theo tenant (ví dụ "không có Bash") | 7, 14 |
 
-## Step 8: from garage to production
+## Bước 8: từ garage lên production
 
 ```text
-[ ] Gateway behind your identity provider; tenant bound from the token
-[ ] Catalogue in git, reviewed; job records the spec version
-[ ] Runners in containers: CPU/RAM limits, ephemeral disk, egress allowlist, no secrets inside
-[ ] Policy hook + minimal tools + dontAsk; approvals for irreversible actions
-[ ] Ledger in a managed database; events append-only; retention set
-[ ] Transcripts in a SessionStore; artifacts in git or object storage
-[ ] OpenTelemetry to a collector; alerts from Chapter 9
-[ ] Budgets per job, per tenant, global; concurrency limits; rate-limit backoff
-[ ] Guardrail evals and agent evals in CI; SDK and model versions pinned
-[ ] Kill switch: stop the dispatcher and all running sessions
-[ ] Terms, branding and data-handling reviewed (Chapters 2, 14)
+[ ] Gateway đặt sau nhà cung cấp định danh; tenant gắn từ token
+[ ] Danh mục trong git, có review; job ghi phiên bản đặc tả
+[ ] Runner trong container: giới hạn CPU/RAM, đĩa tạm, allowlist mạng ra, không có khóa bí mật bên trong
+[ ] Hook chính sách + công cụ tối thiểu + dontAsk; duyệt cho hành động không đảo ngược được
+[ ] Sổ cái trong cơ sở dữ liệu được quản lý; sự kiện chỉ ghi thêm; đặt thời hạn lưu giữ
+[ ] Bản ghi trong SessionStore; artifact trong git hoặc object storage
+[ ] OpenTelemetry gửi tới collector; cảnh báo theo chương 9
+[ ] Ngân sách mỗi job, mỗi tenant, toàn cục; giới hạn chạy đồng thời; lùi lại khi chạm rate limit
+[ ] Eval guardrail và eval agent trên CI; ghim phiên bản SDK và model
+[ ] Nút dừng khẩn: dừng bộ điều phối và mọi session đang chạy
+[ ] Đã review điều khoản, thương hiệu và xử lý dữ liệu (chương 2, 14)
 ```
 
-## What you have learned by building it
+## Bạn đã học được gì khi tự xây
 
-- An agent platform is mostly **ordinary software**: queues, databases, auth, containers, tests. The model and the
-  harness are bought parts.
-- The parts that make it **yours** (contracts, catalogue, policy, ledger) are small and testable without a model.
-- The **Claude Agent SDK** gives you a full harness in one class; everything Claude-specific stays in one adapter.
-- **Independence** is a property you test: grep for vendor imports, run the suite with a fake runner, and keep an exit
-  plan.
+- Một nền tảng agent phần lớn là **phần mềm bình thường**: hàng đợi, cơ sở dữ liệu, xác thực, container, test. Model và
+  harness là linh kiện mua về.
+- Những phần làm nó **thuộc về bạn** (hợp đồng, danh mục, chính sách, sổ cái) đều nhỏ và test được mà không cần model.
+- **Claude Agent SDK** cho bạn cả một harness trong một lớp; mọi thứ riêng của Claude nằm gọn trong một bộ chuyển đổi.
+- **Tính độc lập** là một thuộc tính bạn kiểm thử được: grep tìm import của hãng, chạy bộ test với runner giả, và giữ
+  một kế hoạch rút lui.
 
-## To write
-- Exercise solutions as separate branches, each with its tests.
-- A load test: how many concurrent SDK sessions one host holds, measured.
+## Cần viết
+- Lời giải bài tập dưới dạng các nhánh riêng, mỗi nhánh có test.
+- Một bài test tải: một máy chủ chịu được bao nhiêu session SDK đồng thời, có đo đạc.

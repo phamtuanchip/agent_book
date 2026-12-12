@@ -1,69 +1,87 @@
 <!DOCTYPE html>
+<!-- High-level architecture (layered view). Render full page at width 2000: ?lang=vi -> agent-architecture.png, ?lang=en -> agent-architecture-en.png -->
 <html><head><meta charset="utf-8"><style>
 *{box-sizing:border-box}
-body{margin:0;width:1400px;font:15px/1.35 "DejaVu Sans",sans-serif;background:#0f172a;color:#e2e8f0;padding:28px}
-h1{font-size:24px;margin:0 0 4px}
-.sub{color:#94a3b8;margin-bottom:20px}
-.row{display:flex;gap:16px;margin-bottom:14px}
-.box{border:1.5px solid #334155;border-radius:12px;padding:12px 14px;background:#1e293b;flex:1}
-.box h3{margin:0 0 6px;font-size:16px}
-.box p{margin:2px 0;color:#cbd5e1;font-size:13.5px}
-.lane{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#64748b;margin:6px 0 6px}
-.you{border-color:#38bdf8}.you h3{color:#38bdf8}
-.h1c{border-color:#a78bfa}.h1c h3{color:#a78bfa}
-.loop{border-color:#34d399}.loop h3{color:#34d399}
-.sub1{border-color:#fbbf24}.sub1 h3{color:#fbbf24}
-.hook{border-color:#f472b6}.hook h3{color:#f472b6}
-.mon{border-color:#22d3ee}.mon h3{color:#22d3ee}
-.arrow{text-align:center;color:#64748b;font-size:20px;margin:-4px 0 6px}
-.tree{font-family:"DejaVu Sans Mono",monospace;font-size:13px;color:#fde68a;white-space:pre;margin-top:6px}
-.tag{display:inline-block;border:1px solid #475569;border-radius:6px;padding:1px 6px;margin:2px 3px 0 0;font-size:12px;color:#cbd5e1}
+body{margin:0;width:2000px;font:15px/1.4 "DejaVu Sans",sans-serif;background:#0f172a;color:#e2e8f0;padding:30px 40px 40px}
+h1{font-size:30px;margin:0}
+.sub{color:#94a3b8;font-size:15px;margin:4px 0 24px}
+.wrap{display:grid;grid-template-columns:210px 1fr 250px;gap:22px 30px}
+.lab{border-radius:12px;padding:14px 16px;font-size:14px;color:#cbd5e1;display:flex;flex-direction:column;justify-content:center}
+.lab b{font-size:17px;color:#f8fafc;display:block;margin-bottom:3px}
+.lab i{color:#94a3b8;font-style:normal;font-size:14px;margin-top:4px}
+.layer{border:2px solid #334155;border-radius:16px;padding:16px;display:grid;gap:22px}
+.grp{border:1.6px dashed #475569;border-radius:12px;padding:10px 14px 14px}
+.grp>.gt{font-size:13px;letter-spacing:.07em;text-transform:uppercase;color:#94a3b8;margin-bottom:5px}
+.row{display:grid;gap:16px}
+.c{border:1.6px solid;border-radius:10px;padding:12px 14px;background:#1e293b}
+.c b{display:block;font-size:16px;margin-bottom:4px}
+.c span{display:block;font-size:14px;color:#cbd5e1}
+.c .m{font-family:"DejaVu Sans Mono",monospace;font-size:12.5px;margin-top:4px;color:#fde68a}
+.ifc{grid-column:2;text-align:center;font-size:15px;color:#cbd5e1;border-top:2px solid #64748b;border-bottom:2px solid #64748b;background:#111c33;padding:10px 0;border-radius:6px}
+.ifc b{color:#f8fafc}
+.side{grid-row:1/8;grid-column:3;display:grid;gap:22px;align-content:stretch}
+.x{border:2px solid;border-radius:12px;padding:14px 16px;background:#1e293b;font-size:14.5px;color:#cbd5e1}
+.x b{display:block;font-size:17px;margin-bottom:6px}
+.x ul{margin:0;padding-left:18px}.x li{margin-bottom:4px}
+.L1{--k:#fbbf24}.L2{--k:#60a5fa}.L3{--k:#34d399}.L4{--k:#a78bfa}
+.L1 .c,.L1.layer{border-color:var(--k)}.L2 .c,.L2.layer{border-color:var(--k)}.L3 .c,.L3.layer{border-color:var(--k)}.L4 .c,.L4.layer{border-color:var(--k)}
+.c b{color:var(--k)}
+.lab.L1{background:#3a2f0b}.lab.L2{background:#0f2647}.lab.L3{background:#0b3326}.lab.L4{background:#2a1f4d}
+.foot{margin-top:22px;font-size:15px;color:#94a3b8;display:flex;gap:18px}
+.foot b{color:#e2e8f0}
 </style></head><body>
-<h1>How Claude agents work: high-level design</h1>
-<div class="sub">Who runs the loop, where the tools run, how agents spawn agents, and how hooks let you observe and control them</div>
-
-<div class="lane">1. You / your app (create and manage)</div>
-<div class="row">
- <div class="box you"><h3>Interactive: Claude Code CLI</h3><p>You type and the session runs. Agents are defined in <b>.claude/agents/*.md</b> (prompt, tools, model) and skills in <b>.claude/skills</b>.</p></div>
- <div class="box you"><h3>Programmatic: your code</h3><p>A script, cron, web backend or CI starts agents, sends the task, reads the results and stops them. This is "create and manage agents yourself".</p></div>
-</div>
-<div class="arrow">▼ choose a harness (who runs the agent loop)</div>
-
-<div class="lane">2. Harness options</div>
-<div class="row">
- <div class="box h1c"><h3>① Messages API: manual loop</h3><p>You write the <code>while stop_reason=="tool_use"</code> loop and every tool. Full control, most code.</p><span class="tag">you host</span></div>
- <div class="box h1c"><h3>② Tool Runner (anthropic SDK)</h3><p>The SDK runs the loop over tools <i>you</i> define. No built-in tools, no filesystem.</p><span class="tag">you host</span></div>
- <div class="box h1c"><h3>③ Claude Agent SDK</h3><p>Claude Code packaged as a library. <b>query(prompt, options)</b> gives you the built-in tools (Read/Edit/Bash/Grep/Web…), <b>subagents, hooks, MCP, permissions, sessions</b>.</p><span class="tag">you host</span><span class="tag">claude-agent-sdk</span></div>
- <div class="box h1c"><h3>④ Managed Agents (beta)</h3><p>Anthropic runs the loop <i>and</i> a sandbox per session. Agents are stored, versioned configs; supports schedules and multi-agent.</p><span class="tag">Anthropic hosts</span></div>
-</div>
-<div class="arrow">▼ every option runs the same core loop</div>
-
-<div class="lane">3. Agent loop + agent tree</div>
-<div class="row">
- <div class="box loop"><h3>The agent loop</h3>
-  <p>① The context (system prompt + task + history) goes to the model</p>
-  <p>② The model answers with text <b>or</b> tool calls</p>
-  <p>③ The harness runs the tools (subject to permission checks)</p>
-  <p>④ The results go back into the context → repeat until done</p>
-  <p style="margin-top:6px">Each turn costs tokens = context in + output. Long files and logs grow the context.</p></div>
- <div class="box sub1"><h3>Subagents (agent → agent)</h3>
-  <p>When the harness gives an agent a "spawn agent" tool, it can start a child. Each child has its <b>own context</b> (own tokens) and returns only a summary.</p>
-<div class="tree">main session (main-session)
- ├─ child: coder
- │   └─ grandchild: Explore  (if allowed)
- └─ child: reviewer</div>
-  <p>Guard rails: limit tools and depth, set budgets, stop/kill.</p></div>
-</div>
-<div class="arrow">▼ lifecycle events</div>
-
-<div class="lane">4. Observe and control</div>
-<div class="row">
- <div class="box hook"><h3>Hooks (shell commands on events)</h3>
-  <p>SessionStart · UserPromptSubmit · PreToolUse · PostToolUse · Stop · SubagentStart · SubagentStop · SessionEnd</p>
-  <p><b>0 tokens</b> unless the hook prints text that is fed back to the model (added context or a block reason).</p>
-  <p>PreToolUse can <b>block</b> a command, which is how policy gets enforced.</p></div>
- <div class="box mon"><h3>Your own monitor (dashboard)</h3>
-  <p>observe_hook.py writes session/agent id + event + time → events log / SQLite → projector → Live Map tree, History, alerts.</p>
-  <p>Also reads the transcripts (agent-*.jsonl) for token usage.</p></div>
-</div>
-</body></html>
+<h1 data-t="title"></h1><div class="sub" data-t="sub"></div>
+<div class="wrap" id="w"></div>
+<div class="foot" id="f"></div>
+<script>
+const lang=(new URLSearchParams(location.search).get('lang'))||'vi';
+const T=(v,e)=>lang==='en'?e:v;
+const S={title:T('Kiến trúc tổng quan: nền tảng agent độc lập trên Claude','High-level architecture: an independent agent platform on Claude'),
+ sub:T('Góc nhìn phân tầng. Mỗi tầng chỉ nói chuyện với tầng kề nó qua một giao diện rõ ràng. Cột trái: tên tầng và ví von ô tô; cột phải: các mối quan tâm xuyên suốt.',
+       'Layered view. Each layer talks only to the layer next to it, through a named interface. Left: layer and car analogy; right: cross-cutting concerns.')};
+document.querySelectorAll('[data-t]').forEach(e=>e.textContent=S[e.dataset.t]);
+const comp=(n,d,m)=>`<div class="c"><b>${n}</b><span>${d}</span>${m?`<span class="m">${m}</span>`:''}</div>`;
+const grp=(t,cols,items)=>`<div class="grp"><div class="gt">${t}</div><div class="row" style="grid-template-columns:repeat(${cols},1fr)">${items.join('')}</div></div>`;
+const lab=(cls,t,d,car)=>`<div class="lab ${cls}"><b>${t}</b>${d}<i>${car}</i></div>`;
+const ifc=(t)=>`<div></div><div class="ifc">${t}</div>`;
+let h='';
+// L1 clients
+h+=lab('L1',T('1. Kênh sử dụng','1. Channels'),T('Ai và cái gì gửi việc','Who sends work'),T('Khách hàng','Customers'));
+h+=`<div class="layer L1"><div class="row" style="grid-template-columns:repeat(5,1fr)">${[
+ comp(T('Lập trình viên','Developers'),T('Claude Code trong terminal, IDE','Claude Code in terminal, IDE')),
+ comp(T('Ứng dụng web','Web app'),T('Giao diện cho người dùng nghiệp vụ','UI for business users')),
+ comp('Chat',T('Slack, Teams: hỏi và duyệt','Slack, Teams: ask and approve')),
+ comp(T('Lịch và CI','Schedules and CI'),T('Cron, webhook, pipeline','Cron, webhooks, pipelines')),
+ comp(T('Hệ thống khác','Other systems'),T('Gọi API của nền tảng','Call the platform API'))].join('')}</div></div>`;
+h+=`<div class="side">${[
+ `<div class="x" style="border-color:#f472b6"><b style="color:#f472b6">${T('Bảo mật','Security')}</b><ul><li>${T('Định danh, phân quyền theo tenant','Identity, per-tenant authorisation')}</li><li>${T('Sandbox mỗi job','Sandbox per job')}</li><li>${T('Khóa bí mật chỉ ở proxy','Secrets only at the proxy')}</li><li>${T('Allowlist mạng ra','Egress allowlist')}</li></ul></div>`,
+ `<div class="x" style="border-color:#22d3ee"><b style="color:#22d3ee">${T('Quan sát','Observability')}</b><ul><li>OpenTelemetry</li><li>${T('Sự kiện, vết, chi phí','Events, traces, cost')}</li><li>${T('Cảnh báo','Alerts')}</li></ul></div>`,
+ `<div class="x" style="border-color:#fb923c"><b style="color:#fb923c">${T('Quản trị','Governance')}</b><ul><li>${T('Hạn mức chi phí','Budgets')}</li><li>${T('Duyệt bởi người','Human approval')}</li><li>${T('Kiểm thử (evals)','Evals')}</li><li>${T('Nút dừng khẩn','Kill switch')}</li></ul></div>`,
+ `<div class="x" style="border-color:#94a3b8"><b>${T('Định dạng mở','Portable formats')}</b><ul><li>MCP</li><li>AGENTS.md</li><li>OpenTelemetry</li><li>JSON Schema</li></ul></div>`].join('')}</div>`;
+h+=ifc(T('<b>Giao diện:</b> HTTPS REST + SSE / webhook · xác thực OIDC · mọi yêu cầu mang tenant','<b>Interface:</b> HTTPS REST + SSE / webhooks · OIDC auth · every request carries a tenant'));
+// L2 platform
+h+=lab('L2',T('2. Nền tảng agent','2. Agent platform'),T('Phần bạn tự xây và sở hữu','The part you build and own'),T('Đại lý ô tô','The dealership'));
+h+=`<div class="layer L2" style="grid-template-columns:1fr 1.25fr">`+
+ grp(T('Lối vào','Edge'),2,[comp('API Gateway',T('Xác thực, giới hạn tốc độ','Auth, rate limits'),'__main__.py'),comp(T('Thông báo','Notifications'),T('Kết quả, yêu cầu duyệt','Results, approvals'))])+
+ grp(T('Mặt phẳng điều khiển','Control plane'),3,[comp(T('Danh mục agent','Agent catalogue'),T('Định nghĩa có phiên bản','Versioned definitions'),'catalog.py'),comp(T('Điều phối','Dispatcher'),T('Hàng đợi, hạn mức, phân việc','Queue, budgets, assignment'),'dispatcher.py'),comp(T('Chính sách','Policy'),T('Công cụ được phép, chặn lệnh','Allowed tools, blocked commands'),'policy.py')])+
+ grp(T('Mặt phẳng dữ liệu','Data plane'),2,[comp('Workers',T('Nhận job, mở sandbox','Take jobs, open sandboxes')),comp('Sandbox',T('Mỗi job một container, cwd riêng','One container and cwd per job'))])+
+ grp(T('Lưu trữ','Stores'),3,[comp(T('Sổ cái','Ledger'),T('Job, sự kiện, chi phí','Jobs, events, cost'),'ledger.py'),comp('Sessions',T('Bản ghi hội thoại','Transcripts')),comp('Artifacts',T('File, diff, báo cáo','Files, diffs, reports'))])+`</div>`;
+h+=ifc(T('<b>Giao diện:</b> Runner (contracts.py) · <span style="font-family:monospace">run(spec, prompt, workdir, emit) → RunResult</span> · không phụ thuộc hãng','<b>Interface:</b> Runner (contracts.py) · <span style="font-family:monospace">run(spec, prompt, workdir, emit) → RunResult</span> · vendor-free'));
+// L3 runtime
+h+=lab('L3',T('3. Môi trường chạy agent','3. Agent runtime'),T('Một lần chạy agent','One agent run'),T('Ghế lái và động cơ','Driver\'s seat and engine'));
+h+=`<div class="layer L3" style="grid-template-columns:1fr 2.4fr">`+
+ grp(T('Bộ chuyển đổi','Adapters'),1,[comp(T('Runner theo hãng','Runner per vendor'),T('Claude SDK, Managed Agents, hãng khác, giả lập','Claude SDK, Managed Agents, other vendor, fake'),'runners.py')])+
+ grp('Harness',4,[comp(T('Vòng lặp agent','Agent loop'),T('Gọi model, chạy tool, lặp','Call model, run tools, repeat')),comp(T('Ngữ cảnh','Context'),T('Prompt, CLAUDE.md, nén','Prompt, CLAUDE.md, compaction')),comp(T('Công cụ','Tools'),T('Có sẵn, tự viết, MCP','Built-in, custom, MCP')),comp(T('Quyền và hook','Permissions and hooks'),T('Cho phép, chặn, ghi','Allow, block, record')),
+  comp('Subagents',T('Giao việc con','Delegate subtasks')),comp('Sessions',T('Tiếp tục, rẽ nhánh','Resume, fork')),comp(T('Giới hạn','Limits'),T('Lượt, ngân sách, effort','Turns, budget, effort')),comp(T('Số liệu','Telemetry'),T('Chi phí, token, OTel','Cost, tokens, OTel'))])+`</div>`;
+h+=ifc(T('<b>Giao diện:</b> Messages API (HTTPS) · MCP · OpenTelemetry — mọi kết nối ra ngoài đi qua proxy có allowlist','<b>Interface:</b> Messages API (HTTPS) · MCP · OpenTelemetry — all outbound traffic through an allowlisting proxy'));
+// L4 providers
+h+=lab('L4',T('4. Nhà cung cấp','4. Providers'),T('Model và hệ sinh thái','Models and ecosystem'),T('Hãng sản xuất','The manufacturer'));
+h+=`<div class="layer L4" style="grid-template-columns:2.6fr 1fr 1fr">`+
+ grp('Anthropic',5,[comp(T('Model Claude','Claude models'),'Messages API'),comp('Tool Runner',T('Vòng lặp trong SDK','Loop in the SDK')),comp('Claude Agent SDK',T('Harness dạng thư viện','Harness as a library')),comp('Managed Agents',T('Chạy hộ (beta)','Hosted (beta)')),comp('Claude Code',T('Sản phẩm hoàn chỉnh','Finished product'))])+
+ grp(T('Hãng khác','Other vendors'),1,[comp(T('Model khác','Other models'),T('Qua runner riêng','Through its own runner'))])+
+ grp(T('Hệ sinh thái','Ecosystem'),1,[comp(T('MCP server, Git, web','MCP servers, Git, web'),T('Công cụ bên ngoài','External tools'))])+`</div>`;
+document.getElementById('w').innerHTML=h;
+document.getElementById('f').innerHTML=T(
+ '<span><b>Phụ thuộc chỉ đi xuống:</b> tầng 2 không biết tên hãng; chỉ tầng 3 biết.</span><span><b>Đổi hãng</b> = viết thêm một runner.</span><span>Chi tiết: <b>platform-detail.png</b> (chương 18).</span>',
+ '<span><b>Dependencies point down only:</b> layer 2 never names a vendor; only layer 3 does.</span><span><b>Changing vendor</b> = one more runner.</span><span>Details: <b>platform-detail-en.png</b> (Chapter 18).</span>');
+</script></body></html>

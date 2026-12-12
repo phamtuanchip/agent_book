@@ -10,4 +10,7 @@ the "Guide for writers" in `README.md`.
 - The repo is public: no company/client data, internal names, hostnames, private URLs, IDs, e-mails or secrets. Grep
   before every push.
 - Links between chapters are relative `.md` links (the Pages build converts them).
-- To change the diagram, edit `assets/diagram.html` and re-render `assets/agent-architecture.png` (1400x950).
+- To change the diagrams, edit `assets/diagram.html` / `assets/platform-detail.html` (one file, two languages) and
+  re-render full-page PNGs with Playwright: `?lang=vi` → `agent-architecture.png` / `platform-detail.png`, `?lang=en` →
+  `*-en.png` (widths 2000 / 2500; generous spacing, readers zoom).
+- The book is written in Vietnamese first (`README.md`, `chapters/`); the English edition in `en/` follows.
