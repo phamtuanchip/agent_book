@@ -1,92 +1,87 @@
 <!DOCTYPE html>
+<!-- High-level architecture (layered view). Render full page at width 2000: ?lang=vi -> agent-architecture.png, ?lang=en -> agent-architecture-en.png -->
 <html><head><meta charset="utf-8"><style>
 *{box-sizing:border-box}
-body{margin:0;width:1400px;height:950px;font:14px/1.35 "DejaVu Sans",sans-serif;background:#0f172a;color:#e2e8f0;padding:22px 26px;overflow:hidden}
-h1{font-size:23px;margin:0 0 2px}
-.sub{color:#94a3b8;margin-bottom:12px;font-size:13.5px}
-.tier{border:1.5px solid #334155;border-radius:14px;padding:10px 14px 12px;margin-bottom:10px;position:relative}
-.tier .head{display:flex;align-items:baseline;gap:12px;margin-bottom:8px}
-.tier .head b{font-size:16px;letter-spacing:.02em}
-.tier .head span{color:#94a3b8;font-size:12.5px}
-.car{margin-left:auto;font-size:12px;border:1px solid #475569;border-radius:20px;padding:2px 10px;color:#cbd5e1;white-space:nowrap}
-.row{display:flex;gap:10px}
-.box{border:1.3px solid #334155;border-radius:10px;padding:7px 10px;background:#1e293b;flex:1;min-width:0}
-.box h3{margin:0 0 3px;font-size:13.5px}
-.box p{margin:1px 0;color:#cbd5e1;font-size:12px}
-.box i{color:#94a3b8;font-style:normal;font-size:11.5px;display:block;margin-top:3px}
-.m{border-color:#a78bfa}.m>.head b,.m h3{color:#a78bfa}
-.d{border-color:#38bdf8}.d>.head b,.d h3{color:#38bdf8}
-.a{border-color:#34d399}.a>.head b,.a h3{color:#34d399}
-.u{border-color:#fbbf24}.u h3{color:#fbbf24}
-.g{border-color:#f472b6}.g h3{color:#f472b6}
-.c{border-color:#22d3ee}.c h3{color:#22d3ee}
-.arrow{text-align:center;color:#64748b;font-size:12.5px;margin:-3px 0 7px}
-.arrow b{color:#94a3b8;font-size:16px}
-.loop{display:grid;grid-template-columns:repeat(4,auto);justify-content:start;gap:5px;font-size:12.5px;color:#e2e8f0}
-.step{border:1px solid #34d399;border-radius:8px;padding:4px 7px;background:#052e2b;white-space:nowrap}
-.sep{color:#34d399;font-weight:bold}
-.legend{display:flex;gap:16px;color:#94a3b8;font-size:12px;margin-top:2px}
-.legend b{color:#e2e8f0;font-weight:normal}
+body{margin:0;width:2000px;font:15px/1.4 "DejaVu Sans",sans-serif;background:#0f172a;color:#e2e8f0;padding:30px 40px 40px}
+h1{font-size:30px;margin:0}
+.sub{color:#94a3b8;font-size:15px;margin:4px 0 24px}
+.wrap{display:grid;grid-template-columns:210px 1fr 250px;gap:22px 30px}
+.lab{border-radius:12px;padding:14px 16px;font-size:14px;color:#cbd5e1;display:flex;flex-direction:column;justify-content:center}
+.lab b{font-size:17px;color:#f8fafc;display:block;margin-bottom:3px}
+.lab i{color:#94a3b8;font-style:normal;font-size:14px;margin-top:4px}
+.layer{border:2px solid #334155;border-radius:16px;padding:16px;display:grid;gap:22px}
+.grp{border:1.6px dashed #475569;border-radius:12px;padding:10px 14px 14px}
+.grp>.gt{font-size:13px;letter-spacing:.07em;text-transform:uppercase;color:#94a3b8;margin-bottom:5px}
+.row{display:grid;gap:16px}
+.c{border:1.6px solid;border-radius:10px;padding:12px 14px;background:#1e293b}
+.c b{display:block;font-size:16px;margin-bottom:4px}
+.c span{display:block;font-size:14px;color:#cbd5e1}
+.c .m{font-family:"DejaVu Sans Mono",monospace;font-size:12.5px;margin-top:4px;color:#fde68a}
+.ifc{grid-column:2;text-align:center;font-size:15px;color:#cbd5e1;border-top:2px solid #64748b;border-bottom:2px solid #64748b;background:#111c33;padding:10px 0;border-radius:6px}
+.ifc b{color:#f8fafc}
+.side{grid-row:1/8;grid-column:3;display:grid;gap:22px;align-content:stretch}
+.x{border:2px solid;border-radius:12px;padding:14px 16px;background:#1e293b;font-size:14.5px;color:#cbd5e1}
+.x b{display:block;font-size:17px;margin-bottom:6px}
+.x ul{margin:0;padding-left:18px}.x li{margin-bottom:4px}
+.L1{--k:#fbbf24}.L2{--k:#60a5fa}.L3{--k:#34d399}.L4{--k:#a78bfa}
+.L1 .c,.L1.layer{border-color:var(--k)}.L2 .c,.L2.layer{border-color:var(--k)}.L3 .c,.L3.layer{border-color:var(--k)}.L4 .c,.L4.layer{border-color:var(--k)}
+.c b{color:var(--k)}
+.lab.L1{background:#3a2f0b}.lab.L2{background:#0f2647}.lab.L3{background:#0b3326}.lab.L4{background:#2a1f4d}
+.foot{margin-top:22px;font-size:15px;color:#94a3b8;display:flex;gap:18px}
+.foot b{color:#e2e8f0}
 </style></head><body>
-<h1>Claude agents, high-level design: manufacturer · dealership · driver's seat</h1>
-<div class="sub">Who builds the engines, who serves the customers, and what happens inside one agent run. Car analogy from Chapter 0 in grey.</div>
-
-<div class="row" style="margin-bottom:8px">
- <div class="box u" style="flex:1.2"><h3>Users and apps</h3><p>Developers in a terminal, a team's web UI, a backend, CI, a schedule. They ask for a <b>job</b>: "fix the failing build", "triage these tickets".</p><i>car: customers who want a trip</i></div>
- <div class="box u"><h3>Interactive path</h3><p>Use the manufacturer's finished car directly: Claude Code (CLI, IDE, web, mobile).</p><i>car: drive the factory car yourself</i></div>
- <div class="box u"><h3>Platform path</h3><p>Go through <b>your agent platform</b>, which runs agents for many users with limits, records and a bill.</p><i>car: book a trip at the dealership</i></div>
-</div>
-<div class="arrow"><b>▼</b> jobs</div>
-
-<div class="tier d">
- <div class="head"><b>YOUR INDEPENDENT AGENT PLATFORM</b><span>Chapters 13, 14, 18, 19 · built by you, vendor-neutral contracts and records</span><span class="car">the dealership (multi-brand dealer)</span></div>
- <div class="row">
-  <div class="box"><h3>Gateway</h3><p>Auth → tenant, job API, UI, webhooks</p><i>front desk</i></div>
-  <div class="box"><h3>Catalogue</h3><p>Versioned agent specs: prompt, tools, model, limits</p><i>showroom</i></div>
-  <div class="box"><h3>Dispatcher</h3><p>Budget + quota check, queue, slots, retry, cancel</p><i>booking desk</i></div>
-  <div class="box"><h3>Runner adapters</h3><p>One per harness: Claude SDK, Managed Agents, other vendors</p><i>workshop bays</i></div>
-  <div class="box"><h3>Policy</h3><p>Tool allowlists, PreToolUse rules, approvals</p><i>rule book</i></div>
-  <div class="box"><h3>Ledger + stores</h3><p>Jobs, events, cost, audit, transcripts, artifacts</p><i>logbook, accounts</i></div>
-  <div class="box"><h3>Observability</h3><p>OpenTelemetry, live tree, alerts</p><i>fleet map</i></div>
- </div>
-</div>
-<div class="arrow"><b>▼</b> each job runs in its own sandbox through a harness &nbsp;·&nbsp; tools via MCP &nbsp;·&nbsp; secrets added by a proxy, never inside</div>
-
-<div class="tier a">
- <div class="head"><b>THE DRIVER'S SEAT: ONE AGENT RUN</b><span>Chapters 1-12 · the same loop in every harness</span><span class="car">one car on one trip</span></div>
- <div class="row" style="align-items:stretch">
-  <div class="box" style="flex:2.7">
-   <h3>The agent loop</h3>
-   <div class="loop" style="margin:4px 0 5px">
-    <span class="step" style="font-size:11.5px">① context → model</span>
-    <span class="step" style="font-size:11.5px">② text or tool calls</span>
-    <span class="step" style="font-size:11.5px">③ harness runs tools</span>
-    <span class="step" style="font-size:11.5px">④ results back ↺</span>
-   </div>
-   <p>Ends when the model answers without a tool call, or a limit stops it (turns, budget, time). Every turn re-sends the context: cost grows with what the agent <b>reads</b>.</p>
-   <i>driver looks → decides → the engine acts → the driver looks again; tokens = fuel</i>
-  </div>
-  <div class="box"><h3>Context</h3><p>System prompt, CLAUDE.md, skills, memory, history; caching, compaction</p><i>field of view, handbook, logbook</i></div>
-  <div class="box"><h3>Tools</h3><p>Read/Edit/Bash/Grep/Web, custom tools, MCP servers</p><i>controls; MCP = standard socket</i></div>
-  <div class="box"><h3>Subagents</h3><p>Own context, return a summary; fresh or fork; depth/width/spend caps</p><i>second car on an errand</i></div>
- </div>
- <div class="row" style="margin-top:8px">
-  <div class="box g"><h3>Guardrails</h3><p>Tool lists, permission modes, OS sandbox, hooks, environment, human approval. Soft rules in prompts; anything dangerous also blocked by a hard layer.</p><i>brakes, seat belts, barriers, traffic law</i></div>
-  <div class="box g"><h3>Hooks</h3><p>SessionStart · PreToolUse · PostToolUse · SubagentStart/Stop · Stop. 0 tokens unless they print back. PreToolUse can deny.</p><i>sensors and interlocks</i></div>
-  <div class="box c"><h3>Instruments</h3><p>Stream messages, transcripts, OTel, cost per run (total_cost_usd); evals before changes.</p><i>instrument panel, dashcam, test track</i></div>
- </div>
-</div>
-<div class="arrow"><b>▼</b> model calls</div>
-
-<div class="tier m">
- <div class="head"><b>THE MANUFACTURER: ANTHROPIC</b><span>Chapters 2, 17 · what you buy rather than build</span><span class="car">the car maker</span></div>
- <div class="row">
-  <div class="box"><h3>Claude models</h3><p>Fable · Opus · Sonnet · Haiku, via the Messages API (and cloud partners)</p><i>engines</i></div>
-  <div class="box"><h3>Tool Runner</h3><p>anthropic SDK helper: loops over your own tools</p><i>engine + gearbox</i></div>
-  <div class="box"><h3>Claude Agent SDK</h3><p>Claude Code's harness as a library: built-in tools, permissions, hooks, subagents, sessions, MCP</p><i>rolling chassis</i></div>
-  <div class="box"><h3>Managed Agents (beta)</h3><p>Anthropic runs the loop and a sandbox per session; versioned agents, schedules</p><i>leasing with chauffeur</i></div>
-  <div class="box"><h3>Claude Code</h3><p>The finished agent: CLI, IDE, web, mobile, Remote Control</p><i>the factory's own car</i></div>
- </div>
-</div>
-<div class="legend"><span>Other manufacturers (OpenAI, GitHub Copilot, Google) plug in as more <b>runner adapters</b> (Ch. 17)</span><span>Portable parts: <b>MCP</b> · <b>AGENTS.md</b> · <b>OpenTelemetry</b> · your own event schema</span></div>
-</body></html>
+<h1 data-t="title"></h1><div class="sub" data-t="sub"></div>
+<div class="wrap" id="w"></div>
+<div class="foot" id="f"></div>
+<script>
+const lang=(new URLSearchParams(location.search).get('lang'))||'vi';
+const T=(v,e)=>lang==='en'?e:v;
+const S={title:T('Kiến trúc tổng quan: nền tảng agent độc lập trên Claude','High-level architecture: an independent agent platform on Claude'),
+ sub:T('Góc nhìn phân tầng. Mỗi tầng chỉ nói chuyện với tầng kề nó qua một giao diện rõ ràng. Cột trái: tên tầng và ví von ô tô; cột phải: các mối quan tâm xuyên suốt.',
+       'Layered view. Each layer talks only to the layer next to it, through a named interface. Left: layer and car analogy; right: cross-cutting concerns.')};
+document.querySelectorAll('[data-t]').forEach(e=>e.textContent=S[e.dataset.t]);
+const comp=(n,d,m)=>`<div class="c"><b>${n}</b><span>${d}</span>${m?`<span class="m">${m}</span>`:''}</div>`;
+const grp=(t,cols,items)=>`<div class="grp"><div class="gt">${t}</div><div class="row" style="grid-template-columns:repeat(${cols},1fr)">${items.join('')}</div></div>`;
+const lab=(cls,t,d,car)=>`<div class="lab ${cls}"><b>${t}</b>${d}<i>${car}</i></div>`;
+const ifc=(t)=>`<div></div><div class="ifc">${t}</div>`;
+let h='';
+// L1 clients
+h+=lab('L1',T('1. Kênh sử dụng','1. Channels'),T('Ai và cái gì gửi việc','Who sends work'),T('Khách hàng','Customers'));
+h+=`<div class="layer L1"><div class="row" style="grid-template-columns:repeat(5,1fr)">${[
+ comp(T('Lập trình viên','Developers'),T('Claude Code trong terminal, IDE','Claude Code in terminal, IDE')),
+ comp(T('Ứng dụng web','Web app'),T('Giao diện cho người dùng nghiệp vụ','UI for business users')),
+ comp('Chat',T('Slack, Teams: hỏi và duyệt','Slack, Teams: ask and approve')),
+ comp(T('Lịch và CI','Schedules and CI'),T('Cron, webhook, pipeline','Cron, webhooks, pipelines')),
+ comp(T('Hệ thống khác','Other systems'),T('Gọi API của nền tảng','Call the platform API'))].join('')}</div></div>`;
+h+=`<div class="side">${[
+ `<div class="x" style="border-color:#f472b6"><b style="color:#f472b6">${T('Bảo mật','Security')}</b><ul><li>${T('Định danh, phân quyền theo tenant','Identity, per-tenant authorisation')}</li><li>${T('Sandbox mỗi job','Sandbox per job')}</li><li>${T('Khóa bí mật chỉ ở proxy','Secrets only at the proxy')}</li><li>${T('Allowlist mạng ra','Egress allowlist')}</li></ul></div>`,
+ `<div class="x" style="border-color:#22d3ee"><b style="color:#22d3ee">${T('Quan sát','Observability')}</b><ul><li>OpenTelemetry</li><li>${T('Sự kiện, vết, chi phí','Events, traces, cost')}</li><li>${T('Cảnh báo','Alerts')}</li></ul></div>`,
+ `<div class="x" style="border-color:#fb923c"><b style="color:#fb923c">${T('Quản trị','Governance')}</b><ul><li>${T('Hạn mức chi phí','Budgets')}</li><li>${T('Duyệt bởi người','Human approval')}</li><li>${T('Kiểm thử (evals)','Evals')}</li><li>${T('Nút dừng khẩn','Kill switch')}</li></ul></div>`,
+ `<div class="x" style="border-color:#94a3b8"><b>${T('Định dạng mở','Portable formats')}</b><ul><li>MCP</li><li>AGENTS.md</li><li>OpenTelemetry</li><li>JSON Schema</li></ul></div>`].join('')}</div>`;
+h+=ifc(T('<b>Giao diện:</b> HTTPS REST + SSE / webhook · xác thực OIDC · mọi yêu cầu mang tenant','<b>Interface:</b> HTTPS REST + SSE / webhooks · OIDC auth · every request carries a tenant'));
+// L2 platform
+h+=lab('L2',T('2. Nền tảng agent','2. Agent platform'),T('Phần bạn tự xây và sở hữu','The part you build and own'),T('Đại lý ô tô','The dealership'));
+h+=`<div class="layer L2" style="grid-template-columns:1fr 1.25fr">`+
+ grp(T('Lối vào','Edge'),2,[comp('API Gateway',T('Xác thực, giới hạn tốc độ','Auth, rate limits'),'__main__.py'),comp(T('Thông báo','Notifications'),T('Kết quả, yêu cầu duyệt','Results, approvals'))])+
+ grp(T('Mặt phẳng điều khiển','Control plane'),3,[comp(T('Danh mục agent','Agent catalogue'),T('Định nghĩa có phiên bản','Versioned definitions'),'catalog.py'),comp(T('Điều phối','Dispatcher'),T('Hàng đợi, hạn mức, phân việc','Queue, budgets, assignment'),'dispatcher.py'),comp(T('Chính sách','Policy'),T('Công cụ được phép, chặn lệnh','Allowed tools, blocked commands'),'policy.py')])+
+ grp(T('Mặt phẳng dữ liệu','Data plane'),2,[comp('Workers',T('Nhận job, mở sandbox','Take jobs, open sandboxes')),comp('Sandbox',T('Mỗi job một container, cwd riêng','One container and cwd per job'))])+
+ grp(T('Lưu trữ','Stores'),3,[comp(T('Sổ cái','Ledger'),T('Job, sự kiện, chi phí','Jobs, events, cost'),'ledger.py'),comp('Sessions',T('Bản ghi hội thoại','Transcripts')),comp('Artifacts',T('File, diff, báo cáo','Files, diffs, reports'))])+`</div>`;
+h+=ifc(T('<b>Giao diện:</b> Runner (contracts.py) · <span style="font-family:monospace">run(spec, prompt, workdir, emit) → RunResult</span> · không phụ thuộc hãng','<b>Interface:</b> Runner (contracts.py) · <span style="font-family:monospace">run(spec, prompt, workdir, emit) → RunResult</span> · vendor-free'));
+// L3 runtime
+h+=lab('L3',T('3. Môi trường chạy agent','3. Agent runtime'),T('Một lần chạy agent','One agent run'),T('Ghế lái và động cơ','Driver\'s seat and engine'));
+h+=`<div class="layer L3" style="grid-template-columns:1fr 2.4fr">`+
+ grp(T('Bộ chuyển đổi','Adapters'),1,[comp(T('Runner theo hãng','Runner per vendor'),T('Claude SDK, Managed Agents, hãng khác, giả lập','Claude SDK, Managed Agents, other vendor, fake'),'runners.py')])+
+ grp('Harness',4,[comp(T('Vòng lặp agent','Agent loop'),T('Gọi model, chạy tool, lặp','Call model, run tools, repeat')),comp(T('Ngữ cảnh','Context'),T('Prompt, CLAUDE.md, nén','Prompt, CLAUDE.md, compaction')),comp(T('Công cụ','Tools'),T('Có sẵn, tự viết, MCP','Built-in, custom, MCP')),comp(T('Quyền và hook','Permissions and hooks'),T('Cho phép, chặn, ghi','Allow, block, record')),
+  comp('Subagents',T('Giao việc con','Delegate subtasks')),comp('Sessions',T('Tiếp tục, rẽ nhánh','Resume, fork')),comp(T('Giới hạn','Limits'),T('Lượt, ngân sách, effort','Turns, budget, effort')),comp(T('Số liệu','Telemetry'),T('Chi phí, token, OTel','Cost, tokens, OTel'))])+`</div>`;
+h+=ifc(T('<b>Giao diện:</b> Messages API (HTTPS) · MCP · OpenTelemetry — mọi kết nối ra ngoài đi qua proxy có allowlist','<b>Interface:</b> Messages API (HTTPS) · MCP · OpenTelemetry — all outbound traffic through an allowlisting proxy'));
+// L4 providers
+h+=lab('L4',T('4. Nhà cung cấp','4. Providers'),T('Model và hệ sinh thái','Models and ecosystem'),T('Hãng sản xuất','The manufacturer'));
+h+=`<div class="layer L4" style="grid-template-columns:2.6fr 1fr 1fr">`+
+ grp('Anthropic',5,[comp(T('Model Claude','Claude models'),'Messages API'),comp('Tool Runner',T('Vòng lặp trong SDK','Loop in the SDK')),comp('Claude Agent SDK',T('Harness dạng thư viện','Harness as a library')),comp('Managed Agents',T('Chạy hộ (beta)','Hosted (beta)')),comp('Claude Code',T('Sản phẩm hoàn chỉnh','Finished product'))])+
+ grp(T('Hãng khác','Other vendors'),1,[comp(T('Model khác','Other models'),T('Qua runner riêng','Through its own runner'))])+
+ grp(T('Hệ sinh thái','Ecosystem'),1,[comp(T('MCP server, Git, web','MCP servers, Git, web'),T('Công cụ bên ngoài','External tools'))])+`</div>`;
+document.getElementById('w').innerHTML=h;
+document.getElementById('f').innerHTML=T(
+ '<span><b>Phụ thuộc chỉ đi xuống:</b> tầng 2 không biết tên hãng; chỉ tầng 3 biết.</span><span><b>Đổi hãng</b> = viết thêm một runner.</span><span>Chi tiết: <b>platform-detail.png</b> (chương 18).</span>',
+ '<span><b>Dependencies point down only:</b> layer 2 never names a vendor; only layer 3 does.</span><span><b>Changing vendor</b> = one more runner.</span><span>Details: <b>platform-detail-en.png</b> (Chapter 18).</span>');
+</script></body></html>

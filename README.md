@@ -1,73 +1,81 @@
-# Claude Agent Development
+# Phát triển Agent với Claude
 
-A practical book on AI agents for readers who start from zero: what an agent is, how to build, run, observe and
-govern one with Claude (Claude Code, the Claude Agent SDK, the Messages API and Managed Agents), and finally how to
-design and build **your own independent agent platform**.
+Sách thực hành về AI agent cho người bắt đầu từ số 0: agent là gì; cách xây, chạy, quan sát và quản trị agent với
+Claude (Claude Code, Claude Agent SDK, Messages API và Managed Agents); và cuối cùng là cách thiết kế, tự xây
+**nền tảng agent độc lập của riêng bạn**.
 
-> **Status:** first full draft (2026-12-12). Product facts come from the official docs as of that date; several
-> features are in beta or research preview, so check every fact against the live docs before relying on it (see
-> [Sources](chapters/appendix-b-sources.md)). The code in [`code/`](code/README.md) runs and has offline tests.
+> **Trạng thái:** bản nháp đầy đủ đầu tiên (2026-12-12). Sách viết bằng tiếng Việt trước;
+> [bản tiếng Anh](en/README.md) đi theo sau. Thông tin sản phẩm lấy từ tài liệu chính thức tại thời điểm đó; nhiều
+> tính năng đang ở giai đoạn beta hoặc research preview, nên hãy đối chiếu với tài liệu mới nhất trước khi dùng (xem
+> [Nguồn tham khảo](chapters/appendix-b-sources.md)). Code trong [`code/`](code/README.md) chạy được và có test
+> offline.
 
-![High-level design](assets/agent-architecture.png)
+![Kiến trúc tổng quan](assets/agent-architecture.png)
 
-## The one-paragraph version
+## Tóm tắt trong một đoạn
 
-An agent is a loop: a model reads the context, asks for tool calls, a **harness** runs them and feeds the results back,
-until the job is done. The book explains it with a car. The model is the **driver**; the harness is the **engine and
-drivetrain**; tools are the **controls**; tokens are **fuel**; **guardrails** are the brakes and the fences; hooks are
-the **sensors**; a dashboard is the **instrument panel**; an orchestrator is the **fleet dispatcher**. Anthropic is the
-**manufacturer** that sells engines (the API), a rolling chassis (the Agent SDK), a leasing service (Managed Agents) and
-its own car (Claude Code). An agent platform is the **dealership** that serves customers on top of all that; an
-independent one is a **multi-brand dealer**. [Chapter 0](chapters/00-start-here-the-car.md) has the full map.
+Agent là một vòng lặp: model đọc ngữ cảnh, yêu cầu gọi công cụ (tool), một **harness** chạy các công cụ đó rồi trả kết
+quả lại cho model, cứ thế cho đến khi xong việc. Sách giải thích bằng hình ảnh chiếc ô tô. Model là **tài xế**; harness
+là **động cơ và hệ truyền động**; công cụ là **bộ điều khiển** (vô lăng, chân ga, phanh); token là **nhiên liệu**;
+**guardrail** là phanh và rào chắn; hook là **cảm biến**; dashboard là **bảng đồng hồ (táp-lô)**; bộ điều phối
+(orchestrator) là **người điều phối đội xe**. Anthropic là **hãng sản xuất**, bán động cơ (API), khung gầm có sẵn
+động cơ (Agent SDK), dịch vụ cho thuê xe kèm tài xế (Managed Agents) và chiếc xe hoàn chỉnh của chính hãng (Claude
+Code). Nền tảng agent là **đại lý ô tô** phục vụ khách hàng dựa trên tất cả những thứ đó; nền tảng độc lập là
+**đại lý đa thương hiệu**. [Chương 0](chapters/00-start-here-the-car.md) có bản đồ đầy đủ.
 
-## Table of contents
+## Mục lục
 
-| # | Chapter | Status |
+| # | Chương | Trạng thái |
 |---|---|---|
-| 0 | [Start here: an AI agent explained as a car](chapters/00-start-here-the-car.md) | Draft |
-| | **Part I. The driver's seat: one agent** | |
-| 1 | [What an agent is: the loop](chapters/01-the-agent-loop.md) | Draft |
-| 2 | [Harnesses: four ways to run the loop](chapters/02-harnesses.md) | Draft |
-| 3 | [Defining agents: types, fork vs fresh, where they run](chapters/03-defining-agents.md) | Draft |
-| 4 | [Multi-agent systems: subagents, orchestrators and patterns](chapters/04-multi-agent.md) | Draft |
-| 5 | [Context engineering](chapters/05-context-engineering.md) | Draft |
-| 6 | [Tools and integrations: built-in tools, MCP, skills, plugins](chapters/06-tools-and-integrations.md) | Draft |
-| | **Part II. Brakes, instruments and maintenance** | |
-| 7 | [Guardrails and security](chapters/07-guardrails-and-security.md) | Draft |
-| 8 | [Hooks](chapters/08-hooks.md) | Draft |
-| 9 | [Observability and dashboards](chapters/09-observability.md) | Draft |
-| 10 | [Cost control](chapters/10-cost-control.md) | Draft |
-| 11 | [Reliability and recovery](chapters/11-reliability.md) | Draft |
-| 12 | [Evals and testing agents](chapters/12-evals-and-testing.md) | Draft |
-| | **Part III. The fleet and the dealership: platforms** | |
-| 13 | [Running agents unattended: background, worktrees, cloud, schedules](chapters/13-unattended-agents.md) | Draft |
-| 14 | [Human in the loop and governance](chapters/14-human-in-the-loop-and-governance.md) | Draft |
-| 18 | [Designing an independent agent platform](chapters/18-agent-platform-architecture.md) | Draft |
-| 19 | [Build it: a minimal agent platform on the Claude Agent SDK](chapters/19-build-a-minimal-platform.md) | Draft |
-| | **Part IV. Practice and the wider market** | |
-| 15 | [Case study: a web admin console built by agents](chapters/15-case-study-admin-console.md) | Outline |
-| 16 | [Practice project: ai-orchestration, an agent dashboard you build yourself](chapters/16-practice-project-ai-orchestration.md) | Outline |
-| 17 | [Comparing agent ecosystems: Claude, OpenAI, GitHub Copilot, Google](chapters/17-ecosystem-comparison.md) | Draft |
-| A | [Glossary (English / Vietnamese / car)](chapters/appendix-a-glossary.md) | Draft |
-| B | [Sources and further reading](chapters/appendix-b-sources.md) | Draft |
+| 0 | [Bắt đầu: AI agent giải thích bằng chiếc ô tô](chapters/00-start-here-the-car.md) | Nháp |
+| | **Phần I. Ghế lái: một agent** | |
+| 1 | [Agent là gì: vòng lặp](chapters/01-the-agent-loop.md) | Nháp |
+| 2 | [Harness: bốn cách chạy vòng lặp](chapters/02-harnesses.md) | Nháp |
+| 3 | [Định nghĩa agent: các loại, fork hay mới, chạy ở đâu](chapters/03-defining-agents.md) | Nháp |
+| 4 | [Hệ nhiều agent: subagent, bộ điều phối và các mẫu](chapters/04-multi-agent.md) | Nháp |
+| 5 | [Kỹ thuật ngữ cảnh](chapters/05-context-engineering.md) | Nháp |
+| 6 | [Công cụ và tích hợp: tool có sẵn, MCP, skill, plugin](chapters/06-tools-and-integrations.md) | Nháp |
+| | **Phần II. Phanh, đồng hồ và bảo dưỡng** | |
+| 7 | [Guardrail và bảo mật](chapters/07-guardrails-and-security.md) | Nháp |
+| 8 | [Hook](chapters/08-hooks.md) | Nháp |
+| 9 | [Quan sát và dashboard](chapters/09-observability.md) | Nháp |
+| 10 | [Kiểm soát chi phí](chapters/10-cost-control.md) | Nháp |
+| 11 | [Độ tin cậy và phục hồi](chapters/11-reliability.md) | Nháp |
+| 12 | [Evals và kiểm thử agent](chapters/12-evals-and-testing.md) | Nháp |
+| | **Phần III. Đội xe và đại lý: nền tảng** | |
+| 13 | [Chạy agent không cần người trông: nền, worktree, cloud, lịch](chapters/13-unattended-agents.md) | Nháp |
+| 14 | [Con người trong vòng lặp và quản trị](chapters/14-human-in-the-loop-and-governance.md) | Nháp |
+| 18 | [Thiết kế nền tảng agent độc lập](chapters/18-agent-platform-architecture.md) | Nháp |
+| 19 | [Tự xây: nền tảng agent tối giản trên Claude Agent SDK](chapters/19-build-a-minimal-platform.md) | Nháp |
+| | **Phần IV. Thực hành và thị trường** | |
+| 15 | [Tình huống thực tế: trang quản trị web do agent xây](chapters/15-case-study-admin-console.md) | Dàn ý |
+| 16 | [Dự án thực hành: ai-orchestration, dashboard agent tự làm](chapters/16-practice-project-ai-orchestration.md) | Dàn ý |
+| 17 | [So sánh các hệ sinh thái agent: Claude, OpenAI, GitHub Copilot, Google](chapters/17-ecosystem-comparison.md) | Nháp |
+| A | [Thuật ngữ (Anh / Việt / ô tô)](chapters/appendix-a-glossary.md) | Nháp |
+| B | [Nguồn tham khảo và đọc thêm](chapters/appendix-b-sources.md) | Nháp |
 
-Chapters 18 and 19 keep their numbers so that links stay stable; read them after 14.
+Chương 18 và 19 giữ nguyên số để liên kết không bị đổi; hãy đọc chúng sau chương 14.
 
-## Reading paths
+## Lộ trình đọc
 
-- **New to AI agents:** 0 → 1 → 2 → 3 → 6 → 7, run the examples in [`code/`](code/README.md), then continue in order.
-- **Already using Claude Code:** skim 0-3, read 5-12, then 18-19.
-- **Planning a platform:** 0, 2, 7, 9, 14, 18, 19, and 17 for vendor choices.
+- **Mới biết về AI agent:** 0 → 1 → 2 → 3 → 6 → 7, chạy các ví dụ trong [`code/`](code/README.md), rồi đọc tiếp theo
+  thứ tự.
+- **Đã dùng Claude Code:** đọc lướt 0-3, đọc kỹ 5-12, rồi 18-19.
+- **Đang lên kế hoạch xây nền tảng:** 0, 2, 7, 9, 14, 18, 19, và 17 để chọn hãng.
 
-## Guide for writers
+## Hướng dẫn cho người viết
 
-- One chapter per file. Keep the header block (status, goal, reader outcome) and the "To write" list; remove an item
-  once it is covered.
-- Open with an "In the car" box that uses the map in Chapter 0 (driver, dealership, manufacturer), then show one real
-  example (a config, a command, a short code sample), then list pitfalls.
-- Runnable code lives in `code/` with offline tests (`python -m unittest discover -s code/tests`); chapters quote it.
-- Every product fact gets a link to the official docs in Appendix B. Mark beta and research-preview features as such.
-- No secrets, internal hostnames, private repos or company data in examples. Use neutral names (`my-dashboard`,
-  `example.com`).
-- Code samples must run. Never guess SDK names: copy them from the official docs.
-- Language: English. The glossary keeps the Vietnamese terms.
+- Mỗi chương một file. Giữ khối đầu chương (trạng thái, mục tiêu, người đọc đạt được gì) và danh sách "Cần viết";
+  xóa một mục khi đã viết xong.
+- Mở đầu bằng ô "Trong chiếc xe" dùng bản đồ ở chương 0 (tài xế, đại lý, hãng), sau đó là một ví dụ thật (cấu hình,
+  lệnh, đoạn code ngắn), rồi liệt kê các lỗi thường gặp.
+- Code chạy được nằm trong `code/` kèm test offline (`python -m unittest discover -s code/tests`); chương trích dẫn từ
+  đó.
+- Mọi thông tin sản phẩm đều có liên kết tới tài liệu chính thức trong phụ lục B. Đánh dấu rõ tính năng beta và
+  research preview.
+- Không đưa khóa bí mật, hostname nội bộ, repo riêng hay dữ liệu công ty vào ví dụ. Dùng tên trung lập
+  (`my-dashboard`, `example.com`).
+- Code mẫu phải chạy được. Không đoán tên trong SDK: chép từ tài liệu chính thức.
+- Ngôn ngữ: **tiếng Việt trước**. Giữ thuật ngữ tiếng Anh khi đó là tên trong sản phẩm hoặc code (agent, hook, tool,
+  harness, MCP…), kèm giải thích tiếng Việt ở lần đầu xuất hiện và trong phụ lục A. Bản tiếng Anh trong `en/` cập nhật
+  theo sau.

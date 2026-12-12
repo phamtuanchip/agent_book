@@ -1,163 +1,165 @@
-# 0. Start here: an AI agent explained as a car
+# 0. Bắt đầu: AI agent giải thích bằng chiếc ô tô
 
-**Status:** Draft · **Goal:** a reader who has never heard the words "AI agent" can explain what one is, name its parts,
-and see where every later chapter fits.
+**Trạng thái:** Nháp · **Mục tiêu:** người chưa từng nghe tới "AI agent" có thể giải thích agent là gì, gọi tên các bộ
+phận của nó, và biết mỗi chương sau nằm ở đâu trong bức tranh chung.
 
-> **Reader outcome:** after this chapter you can draw the car map below from memory, and you know which of three
-> businesses (driver, dealership, manufacturer) each chapter of the book is about.
+> **Người đọc đạt được:** sau chương này bạn vẽ lại được bản đồ ô tô bên dưới mà không cần nhìn, và biết mỗi chương
+> của sách nói về công việc nào trong ba công việc: tài xế, đại lý, hãng sản xuất.
 
-## Why a car?
+## Vì sao lại là ô tô?
 
-An AI agent has many moving parts with unfamiliar names: model, harness, context window, tool call, hook, subagent,
-MCP. Most people already know how a car works, how a dealership looks after its customers, and what a car
-manufacturer does. This book uses that picture everywhere. Each chapter opens with a short **"In the car"** box, then
-gives the real thing: a definition, a working example, and the pitfalls.
+AI agent có nhiều bộ phận với những cái tên xa lạ: model, harness, context window, tool call, hook, subagent, MCP. Trong
+khi đó, hầu hết mọi người đều biết ô tô vận hành thế nào, đại lý ô tô chăm sóc khách hàng ra sao, và hãng sản xuất ô tô
+làm gì. Cuốn sách dùng hình ảnh đó ở mọi nơi. Mỗi chương mở đầu bằng một ô ngắn **"Trong chiếc xe"**, sau đó mới đến
+thứ thật: định nghĩa, ví dụ chạy được, và các lỗi thường gặp.
 
-The analogy is a map, not the territory. Where it breaks, the chapter says so.
+Phép so sánh là tấm bản đồ, không phải bản thân con đường. Chỗ nào nó không còn đúng, chương đó sẽ nói rõ.
 
-## Five words you need first
+## Năm từ cần biết trước
 
-| Word | Plain meaning | In the car |
+| Từ | Nghĩa đơn giản | Trong chiếc xe |
 |---|---|---|
-| **Model** (LLM, large language model) | A program trained on a lot of text. Give it text, it writes the most useful next text. Claude is a family of models made by Anthropic. | The **driver**: sees, thinks, decides. A driver without a car goes nowhere. |
-| **Prompt** | The text you send to the model: instructions, a question, documents. | The **trip request**: where to go and how. |
-| **Token** | The unit the model reads and writes, roughly three quarters of an English word. Models are billed per token. | **Fuel**. Every kilometre burns some; the bill comes from the pump. |
-| **Context window** | Everything the model can see at once: instructions, the conversation so far, tool results. It has a maximum size. | The driver's **field of view and short-term memory**: windscreen, mirrors, and what happened in the last few kilometres. |
-| **Tool** | A function the model may ask to run: read a file, run a command, search the web, call an API. | The **controls and accessories**: steering wheel, pedals, wipers, GPS, a trailer hitch. |
+| **Model** (LLM, mô hình ngôn ngữ lớn) | Chương trình được huấn luyện trên rất nhiều văn bản. Đưa cho nó văn bản, nó viết ra phần tiếp theo hữu ích nhất. Claude là một dòng model của Anthropic. | **Tài xế**: nhìn, suy nghĩ, quyết định. Tài xế không có xe thì không đi đâu được. |
+| **Prompt** | Văn bản bạn gửi cho model: chỉ dẫn, câu hỏi, tài liệu. | **Yêu cầu chuyến đi**: đi đâu và đi thế nào. |
+| **Token** | Đơn vị model đọc và viết, khoảng ba phần tư một từ tiếng Anh (tiếng Việt thường tốn nhiều token hơn). Model tính tiền theo token. | **Nhiên liệu**. Mỗi km đều tốn một ít; hóa đơn đến từ cây xăng. |
+| **Context window** (cửa sổ ngữ cảnh) | Mọi thứ model nhìn thấy cùng lúc: chỉ dẫn, hội thoại đến giờ, kết quả công cụ. Nó có kích thước tối đa. | **Tầm nhìn và trí nhớ ngắn hạn** của tài xế: kính chắn gió, gương, và những gì vừa xảy ra trong vài km gần nhất. |
+| **Tool** (công cụ) | Một hàm mà model có thể yêu cầu chạy: đọc file, chạy lệnh, tìm trên web, gọi API. | **Bộ điều khiển và phụ kiện**: vô lăng, bàn đạp, gạt mưa, GPS, móc kéo rơ-moóc. |
 
-A model on its own can only answer in text: a driver sitting in a parked car, describing the route. It becomes an
-**agent** when a program lets it act and see the result of its actions, again and again, until a goal is reached.
+Một model đứng một mình chỉ trả lời được bằng chữ: như tài xế ngồi trong xe đang đỗ, mô tả lộ trình. Nó trở thành
+**agent** khi một chương trình cho phép nó hành động và nhìn thấy kết quả hành động của mình, lặp đi lặp lại, cho tới
+khi đạt mục tiêu.
 
-## One sentence
+## Một câu
 
-> **An AI agent is a model in a loop with tools: it looks at the situation, decides on an action, a program carries the
-> action out, and the model looks at the new situation, until the job is done.**
+> **AI agent là một model chạy trong vòng lặp có công cụ: nó nhìn tình huống, quyết định một hành động, một chương
+> trình thực hiện hành động đó, rồi model nhìn tình huống mới, cho đến khi xong việc.**
 
-That loop is Chapter 1. In the car: look at the road, turn the wheel, look again. Nobody plans every metre of a drive
-in advance; the driver reacts to what the road shows.
+Vòng lặp đó là chương 1. Trong chiếc xe: nhìn đường, đánh lái, nhìn lại. Không ai lên kế hoạch từng mét của chuyến đi
+từ trước; tài xế phản ứng theo những gì con đường cho thấy.
 
-## The car map
+## Bản đồ ô tô
 
-This table is the backbone of the book. Every later chapter refers back to it.
+Bảng này là xương sống của cuốn sách. Mọi chương sau đều quay lại nó.
 
-### Level 1: driving one car (one agent doing one job)
+### Cấp 1: lái một chiếc xe (một agent làm một việc)
 
-| Agent concept | In the car | Chapter |
+| Khái niệm agent | Trong chiếc xe | Chương |
 |---|---|---|
-| You, the user | The owner who says where to go | 1 |
-| Task / prompt | The destination and the trip request | 1 |
-| Model (Claude) | The driver | 1 |
-| **Harness** (Claude Code, the Agent SDK) | The **engine and drivetrain**: turns the driver's decisions into motion, and feeds back what happened | 2 |
-| Agent loop, one turn | One cycle of look → decide → act | 1 |
-| Tool call / tool result | Pressing a pedal / what the driver sees after pressing it | 1, 6 |
-| Agent definition (prompt + tools + model) | The vehicle spec: which car, which equipment, which driver | 3 |
-| System prompt, CLAUDE.md | The driver's handbook and the house rules kept in the glovebox | 5 |
-| Skill | A specialist manual taken out of the glovebox only when needed (snow chains, towing) | 5, 6 |
-| Memory | The logbook kept between trips | 5 |
-| Compaction | Writing a short summary of the trip so far so the driver can keep going without remembering every turn | 5 |
-| Prompt caching | A season pass on a road you drive every day: the same stretch costs much less | 5, 10 |
-| MCP (Model Context Protocol) | A **standard socket** (like a standard charging plug): any accessory built to the standard fits any car that has it | 6 |
-| Plugin | An accessory kit from the catalogue: roof box, mounting parts and manual in one box | 6 |
-| Permissions, permission modes | Who may drive and what needs the owner's OK: valet key vs full key | 7 |
-| Sandbox | A fenced test yard: the car can do anything inside, nothing outside | 7 |
-| Guardrails (all layers) | Brakes, seat belts, speed limiter, lane assist, road barriers, traffic law | 7 |
-| Hooks | Sensors and interlocks wired into the car: "won't start without a seat belt", the event recorder | 8 |
-| Transcript | The dashcam recording | 8, 9 |
-| Observability, dashboard | The instrument panel (speed, fuel, warning lights) and, for many cars, fleet tracking | 9 |
-| Cost | The fuel bill | 10 |
-| Reliability | Maintenance, a spare tyre, roadside assistance, and saving the route so a breakdown loses nothing | 11 |
-| Evals | The test track and the periodic inspection | 12 |
-| Session | One trip | 2, 11 |
+| Bạn, người dùng | Chủ xe, người nói cần đi đâu | 1 |
+| Nhiệm vụ / prompt | Điểm đến và yêu cầu chuyến đi | 1 |
+| Model (Claude) | Tài xế | 1 |
+| **Harness** (Claude Code, Agent SDK) | **Động cơ và hệ truyền động**: biến quyết định của tài xế thành chuyển động, và báo lại điều đã xảy ra | 2 |
+| Vòng lặp agent, một lượt (turn) | Một chu kỳ nhìn → quyết định → hành động | 1 |
+| Tool call / tool result | Đạp một bàn đạp / điều tài xế thấy sau khi đạp | 1, 6 |
+| Định nghĩa agent (prompt + công cụ + model) | Thông số chiếc xe: xe nào, trang bị gì, tài xế nào | 3 |
+| System prompt, CLAUDE.md | Sổ tay tài xế và nội quy để trong hộc găng tay | 5 |
+| Skill | Sách hướng dẫn chuyên đề chỉ lấy ra khi cần (lắp xích chống trượt, kéo xe) | 5, 6 |
+| Memory (bộ nhớ) | Sổ nhật ký giữ lại giữa các chuyến | 5 |
+| Compaction (nén ngữ cảnh) | Viết tóm tắt ngắn chuyến đi đến lúc này để tài xế đi tiếp mà không cần nhớ từng khúc cua | 5 |
+| Prompt caching | Vé tháng cho con đường ngày nào cũng đi: cùng đoạn đường nhưng rẻ hơn nhiều | 5, 10 |
+| MCP (Model Context Protocol) | Một **ổ cắm chuẩn** (như chuẩn sạc xe điện): phụ kiện nào làm theo chuẩn thì gắn được vào mọi xe có ổ đó | 6 |
+| Plugin | Bộ phụ kiện trong catalogue: hộp nóc, chi tiết lắp và sách hướng dẫn trong một hộp | 6 |
+| Permission, chế độ quyền | Ai được lái và việc gì cần chủ xe đồng ý: chìa khóa cho người giữ xe khác chìa khóa đầy đủ | 7 |
+| Sandbox | Bãi thử có rào: xe làm gì bên trong cũng được, ra ngoài thì không | 7 |
+| Guardrail (mọi lớp) | Phanh, dây an toàn, bộ giới hạn tốc độ, hỗ trợ giữ làn, dải phân cách, luật giao thông | 7 |
+| Hook | Cảm biến và khóa liên động trong xe: "không thắt dây thì không nổ máy", hộp đen ghi sự kiện | 8 |
+| Transcript (bản ghi) | Đoạn ghi của camera hành trình | 8, 9 |
+| **OpenTelemetry (OTel)** | **Cổng chẩn đoán chuẩn (OBD-II) và bó dây tín hiệu**: mọi xe xuất số liệu theo cùng một chuẩn, máy đọc nào cũng đọc được. Nó là đường dây, không phải màn hình | 9 |
+| Observability, dashboard | Bảng đồng hồ (táp-lô: tốc độ, xăng, đèn cảnh báo) và, khi có nhiều xe, hệ thống theo dõi đội xe | 9 |
+| Chi phí | Hóa đơn xăng | 10 |
+| Độ tin cậy | Bảo dưỡng, lốp dự phòng, cứu hộ, và lưu lộ trình để xe hỏng giữa đường cũng không mất gì | 11 |
+| Evals | Đường thử và đăng kiểm định kỳ | 12 |
+| Session | Một chuyến đi | 2, 11 |
 
-### Level 2: many cars and the people who serve drivers (a fleet and a dealership)
+### Cấp 2: nhiều xe và những người phục vụ tài xế (đội xe và đại lý)
 
-| Agent concept | In the car world | Chapter |
+| Khái niệm agent | Trong thế giới ô tô | Chương |
 |---|---|---|
-| Subagent | A second car sent on an errand that reports back by phone | 4 |
-| Fresh subagent vs fork | A courier handed a written note vs a co-driver who rode along and heard everything | 3, 4 |
-| Orchestrator / agent pool | The fleet dispatcher of a taxi company | 4, 18 |
-| Background and cloud agents, schedules | Cars driving overnight deliveries while the owner sleeps | 13 |
-| Git worktree | A separate garage bay or lane so two cars never collide | 13 |
-| Human in the loop | The owner signs before anything irreversible: selling the car, crossing a border | 14 |
-| Governance | Licences, registration, insurance, company fleet policy | 14 |
-| **Your agent platform** | **The dealership**: showroom, sales desk, registration office, service centre and fleet desk | 18, 19 |
-| End users of your platform | The dealership's customers | 18 |
-| Tenants | Separate customer accounts, each with its own cars, keys and bills | 18, 19 |
+| Subagent | Chiếc xe thứ hai được cử đi làm một việc rồi gọi điện báo lại | 4 |
+| Subagent mới vs fork | Người giao hàng cầm một mảnh giấy ghi chú vs người phụ lái đã đi cùng và nghe hết mọi chuyện | 3, 4 |
+| Orchestrator (bộ điều phối) / nhóm agent | Người điều phối đội xe của hãng taxi | 4, 18 |
+| Agent chạy nền, chạy trên cloud, theo lịch | Xe đi giao hàng ban đêm trong khi chủ xe ngủ | 13 |
+| Git worktree | Khoang xưởng hoặc làn đường riêng để hai xe không bao giờ đâm nhau | 13 |
+| Human in the loop (con người trong vòng lặp) | Chủ xe ký trước mọi việc không đảo ngược được: bán xe, qua biên giới | 14 |
+| Quản trị (governance) | Bằng lái, đăng ký xe, bảo hiểm, quy chế đội xe của công ty | 14 |
+| **Nền tảng agent của bạn** | **Đại lý ô tô**: phòng trưng bày, quầy bán hàng, phòng đăng ký, xưởng dịch vụ và bàn điều phối đội xe | 18, 19 |
+| Người dùng cuối của nền tảng | Khách hàng của đại lý | 18 |
+| Tenant | Từng tài khoản khách hàng riêng, mỗi người có xe, chìa khóa và hóa đơn riêng | 18, 19 |
 
-### Level 3: the manufacturer
+### Cấp 3: hãng sản xuất
 
-| Agent concept | In the car world | Chapter |
+| Khái niệm agent | Trong thế giới ô tô | Chương |
 |---|---|---|
-| **Anthropic** | The **manufacturer** (hãng sản xuất): designs the engines, builds reference cars, writes the official manuals, issues recalls | 2, 17 |
-| Claude models (Fable, Opus, Sonnet, Haiku) | Engine and driver lines from the factory: from the flagship to the economical runabout | 10 |
-| Model versions and retirements | Model years, recalls, end of parts supply | 11, 18 |
-| Messages API | Buying an **engine only**: you build the rest of the car | 1, 2 |
-| Tool Runner (in the `anthropic` SDK) | An engine with a gearbox: still no body, seats or controls | 2 |
-| **Claude Agent SDK** | A complete **rolling chassis** (engine, gearbox, brakes, controls, wiring) that you put your own body on | 2, 19 |
-| Claude Code | The manufacturer's own **finished car**, which you drive yourself | 2 |
-| Managed Agents (beta) | The manufacturer's **leasing and chauffeur service**: they own, fuel and maintain the car; you book trips | 2, 13 |
-| Other vendors' agents (OpenAI, GitHub, Google) | Other manufacturers | 17 |
-| An **independent** platform | A **multi-brand dealer**: sells and services cars with engines from more than one factory, and owns the customer relationship | 18 |
+| **Anthropic** | **Hãng sản xuất**: thiết kế động cơ, chế tạo xe mẫu, viết sách hướng dẫn chính thức, ra thông báo triệu hồi | 2, 17 |
+| Các model Claude (Fable, Opus, Sonnet, Haiku) | Các dòng động cơ và tài xế từ nhà máy: từ dòng cao cấp nhất đến dòng xe nhỏ tiết kiệm | 10 |
+| Phiên bản model và ngừng hỗ trợ | Đời xe, triệu hồi, hết cung cấp phụ tùng | 11, 18 |
+| Messages API | Mua **riêng động cơ**: phần còn lại của xe bạn tự làm | 1, 2 |
+| Tool Runner (trong SDK `anthropic`) | Động cơ kèm hộp số: vẫn chưa có thân xe, ghế hay bộ điều khiển | 2 |
+| **Claude Agent SDK** | **Khung gầm hoàn chỉnh chạy được** (động cơ, hộp số, phanh, bộ điều khiển, dây điện) để bạn lắp thân xe của mình lên | 2, 19 |
+| Claude Code | **Chiếc xe hoàn chỉnh** của chính hãng, bạn tự lái | 2 |
+| Managed Agents (beta) | **Dịch vụ cho thuê xe kèm tài xế** của hãng: hãng sở hữu, đổ xăng và bảo dưỡng xe; bạn chỉ đặt chuyến | 2, 13 |
+| Agent của hãng khác (OpenAI, GitHub, Google) | Các hãng sản xuất khác | 17 |
+| Nền tảng **độc lập** | **Đại lý đa thương hiệu**: bán và bảo dưỡng xe dùng động cơ của nhiều nhà máy, và tự giữ quan hệ với khách hàng | 18 |
 
-![High-level design: manufacturer, dealership, driver's seat](../assets/agent-architecture.png)
+![Kiến trúc tổng quan: hãng sản xuất, đại lý, ghế lái](../assets/agent-architecture.png)
 
-The detailed design of the dealership (the platform) is in [Chapter 18](18-agent-platform-architecture.md).
+Sơ đồ trên là **góc nhìn phân tầng**: khách hàng (kênh sử dụng), đại lý (nền tảng của bạn), ghế lái (môi trường chạy
+agent) và hãng sản xuất (nhà cung cấp). Mỗi tầng chỉ nói chuyện với tầng kề nó qua một giao diện có tên. Thiết kế chi
+tiết của đại lý nằm ở [chương 18](18-agent-platform-architecture.md).
 
-## The three businesses, and why the book follows them
+## Ba công việc, và vì sao sách đi theo chúng
 
-1. **The driver's seat (Chapters 1-12).** One agent doing one job well: the loop, the harness, tools, context, safety,
-   instruments, cost, reliability, testing. You need all of it before you can run anything for other people.
-2. **The fleet and the dealership (Chapters 13, 14, 18, 19).** Many agents, running without you watching, for many
-   users, with policies, budgets and audit. This is what an **agent platform** is: the dealership that sells trips,
-   registers cars, services them and answers for them.
-3. **The manufacturer's catalogue (Chapters 2, 17).** What the factory already sells, so you know what to buy and what
-   to build. A dealer who rebuilds engines by hand goes bankrupt; a dealer who owns nothing but a brochure has no
-   business either.
+1. **Ghế lái (chương 1-12).** Một agent làm tốt một việc: vòng lặp, harness, công cụ, ngữ cảnh, an toàn, đồng hồ đo,
+   chi phí, độ tin cậy, kiểm thử. Bạn cần tất cả những thứ đó trước khi chạy bất cứ gì cho người khác.
+2. **Đội xe và đại lý (chương 13, 14, 18, 19).** Nhiều agent, chạy khi bạn không ngồi xem, cho nhiều người dùng, có
+   chính sách, hạn mức và kiểm toán. Đó chính là **nền tảng agent**: đại lý bán chuyến đi, đăng ký xe, bảo dưỡng và
+   chịu trách nhiệm về chúng.
+3. **Catalogue của hãng (chương 2, 17).** Những gì nhà máy đã bán sẵn, để bạn biết nên mua gì và nên tự làm gì. Đại lý
+   tự tay chế lại động cơ sẽ phá sản; đại lý chẳng sở hữu gì ngoài tờ rơi thì cũng chẳng có việc kinh doanh nào.
 
-The goal of the book is the second business: **by the end you can design and build an independent agent platform**,
-using Claude's Agent SDK as the chassis, while keeping your own contracts, records and customers, so that changing or
-adding a manufacturer later is a matter of one adapter, not a rebuild.
+Mục tiêu của cuốn sách là công việc thứ hai: **đọc xong, bạn có thể thiết kế và tự xây một nền tảng agent độc lập**,
+dùng Claude Agent SDK làm khung gầm, nhưng vẫn giữ hợp đồng dữ liệu, sổ sách và khách hàng của riêng bạn, để sau này
+đổi hoặc thêm hãng chỉ là viết thêm một bộ chuyển đổi, không phải xây lại.
 
-## A first look at a real loop
+## Nhìn qua một vòng lặp thật
 
-Here is the whole idea in 25 lines of Python. Claude is the driver; this code is the engine. It is explained line by
-line in Chapter 1, and the full runnable version with tests is [`code/examples/manual_loop.py`](../code/examples/manual_loop.py).
+Đây là toàn bộ ý tưởng trong 25 dòng Python. Claude là tài xế; đoạn code này là động cơ. Chương 1 giải thích từng
+dòng, và bản đầy đủ chạy được kèm test nằm ở [`code/examples/manual_loop.py`](../code/examples/manual_loop.py).
 
 ```python
-messages = [{"role": "user", "content": task}]            # the trip request
-for turn in range(MAX_TURNS):                              # speed limiter
-    response = client.beta.messages.create(                # the driver looks and decides
+messages = [{"role": "user", "content": task}]            # yêu cầu chuyến đi
+for turn in range(MAX_TURNS):                              # bộ giới hạn tốc độ
+    response = client.beta.messages.create(                # tài xế nhìn và quyết định
         model="claude-opus-5-5", max_tokens=16000,
         tools=TOOLS, messages=messages,
         betas=["server-side-fallback-2026-07-01"], fallbacks="default",
     )
     messages.append({"role": "assistant", "content": response.content})
-    if response.stop_reason != "tool_use":                 # trip over
+    if response.stop_reason != "tool_use":                 # hết chuyến
         break
-    results = [run_tool(b) for b in response.content if b.type == "tool_use"]  # the engine acts
-    messages.append({"role": "user", "content": results})  # the driver sees the result
+    results = [run_tool(b) for b in response.content if b.type == "tool_use"]  # động cơ hành động
+    messages.append({"role": "user", "content": results})  # tài xế thấy kết quả
 ```
 
-## Where the analogy breaks
+## Chỗ phép so sánh không còn đúng
 
-- **A driver remembers; a model does not.** Between calls, the model keeps nothing. Everything it "remembers" is text
-  the harness sends again (Chapter 5). The car equivalent would be a driver with no memory who rereads the logbook at
-  every junction.
-- **Fuel is charged for what the driver reads, not only for distance.** Every turn re-sends the whole context, so a
-  long trip gets more expensive per kilometre (Chapter 10).
-- **The driver can be tricked by road signs.** Text inside a web page or a document can look like an instruction.
-  This is *prompt injection* (Chapter 7). Real drivers rarely obey a sign that says "ignore your employer".
-- **Many identical drivers can be hired instantly.** Spawning ten agents takes seconds, which makes fleets cheap to
-  start and easy to over-spend (Chapter 4).
+- **Tài xế có trí nhớ; model thì không.** Giữa hai lần gọi, model không giữ lại gì. Mọi thứ nó "nhớ" là văn bản mà
+  harness gửi lại (chương 5). Nếu là ô tô, đó sẽ là một tài xế mất trí nhớ phải đọc lại sổ nhật ký ở mỗi ngã tư.
+- **Tiền xăng tính theo những gì tài xế đọc, không chỉ theo quãng đường.** Mỗi lượt gửi lại toàn bộ ngữ cảnh, nên
+  chuyến càng dài thì mỗi km càng đắt (chương 10).
+- **Tài xế có thể bị biển báo lừa.** Chữ trong một trang web hay tài liệu có thể trông giống chỉ dẫn. Đó là
+  *prompt injection* (chương 7). Tài xế thật hiếm khi làm theo biển ghi "đừng nghe lời chủ của anh".
+- **Có thể thuê ngay lập tức nhiều tài xế giống hệt nhau.** Tạo mười agent chỉ mất vài giây, nên đội xe vừa rẻ để khởi
+  động vừa dễ tiêu quá tay (chương 4).
 
-## How to read this book
+## Cách đọc cuốn sách này
 
-- New to all of it: read 0 → 1 → 2 → 3 → 6 → 7, run the examples, then continue in order.
-- You already use Claude Code: skim 0-3, read 5-12, then 18-19.
-- You are planning a platform: read 0, 2, 7, 9, 14, 18, 19, and keep 17 for vendor choices.
+- Mới hoàn toàn: đọc 0 → 1 → 2 → 3 → 6 → 7, chạy các ví dụ, rồi đọc tiếp theo thứ tự.
+- Đã dùng Claude Code: lướt 0-3, đọc 5-12, rồi 18-19.
+- Đang lên kế hoạch xây nền tảng: đọc 0, 2, 7, 9, 14, 18, 19, và giữ chương 17 để chọn hãng.
 
-The code in [`code/`](../code/README.md) runs and has tests. Product facts link to official sources in
-[Appendix B](appendix-b-sources.md); the Vietnamese terms are in the [Glossary](appendix-a-glossary.md).
+Code trong [`code/`](../code/README.md) chạy được và có test. Thông tin sản phẩm có liên kết tới nguồn chính thức ở
+[phụ lục B](appendix-b-sources.md); thuật ngữ Anh - Việt nằm trong [phụ lục A](appendix-a-glossary.md).
 
-## To write
-- A one-page printable version of the car map.
+## Cần viết
+- Một bản in một trang của bản đồ ô tô.
