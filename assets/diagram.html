@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;width:1400px;font:15px/1.35 "DejaVu Sans",sans-serif;background:#0f172a;color:#e2e8f0;padding:28px}
+h1{font-size:24px;margin:0 0 4px}
+.sub{color:#94a3b8;margin-bottom:20px}
+.row{display:flex;gap:16px;margin-bottom:14px}
+.box{border:1.5px solid #334155;border-radius:12px;padding:12px 14px;background:#1e293b;flex:1}
+.box h3{margin:0 0 6px;font-size:16px}
+.box p{margin:2px 0;color:#cbd5e1;font-size:13.5px}
+.lane{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#64748b;margin:6px 0 6px}
+.you{border-color:#38bdf8}.you h3{color:#38bdf8}
+.h1c{border-color:#a78bfa}.h1c h3{color:#a78bfa}
+.loop{border-color:#34d399}.loop h3{color:#34d399}
+.sub1{border-color:#fbbf24}.sub1 h3{color:#fbbf24}
+.hook{border-color:#f472b6}.hook h3{color:#f472b6}
+.mon{border-color:#22d3ee}.mon h3{color:#22d3ee}
+.arrow{text-align:center;color:#64748b;font-size:20px;margin:-4px 0 6px}
+.tree{font-family:"DejaVu Sans Mono",monospace;font-size:13px;color:#fde68a;white-space:pre;margin-top:6px}
+.tag{display:inline-block;border:1px solid #475569;border-radius:6px;padding:1px 6px;margin:2px 3px 0 0;font-size:12px;color:#cbd5e1}
+</style></head><body>
+<h1>How Claude agents work: high-level design</h1>
+<div class="sub">Who runs the loop, where the tools run, how agents spawn agents, and how hooks let you observe and control them</div>
+
+<div class="lane">1. You / your app (create and manage)</div>
+<div class="row">
+ <div class="box you"><h3>Interactive: Claude Code CLI</h3><p>You type and the session runs. Agents are defined in <b>.claude/agents/*.md</b> (prompt, tools, model) and skills in <b>.claude/skills</b>.</p></div>
+ <div class="box you"><h3>Programmatic: your code</h3><p>A script, cron, web backend or CI starts agents, sends the task, reads the results and stops them. This is "create and manage agents yourself".</p></div>
+</div>
+<div class="arrow">▼ choose a harness (who runs the agent loop)</div>
+
+<div class="lane">2. Harness options</div>
+<div class="row">
+ <div class="box h1c"><h3>① Messages API: manual loop</h3><p>You write the <code>while stop_reason=="tool_use"</code> loop and every tool. Full control, most code.</p><span class="tag">you host</span></div>
+ <div class="box h1c"><h3>② Tool Runner (anthropic SDK)</h3><p>The SDK runs the loop over tools <i>you</i> define. No built-in tools, no filesystem.</p><span class="tag">you host</span></div>
+ <div class="box h1c"><h3>③ Claude Agent SDK</h3><p>Claude Code packaged as a library. <b>query(prompt, options)</b> gives you the built-in tools (Read/Edit/Bash/Grep/Web…), <b>subagents, hooks, MCP, permissions, sessions</b>.</p><span class="tag">you host</span><span class="tag">claude-agent-sdk</span></div>
+ <div class="box h1c"><h3>④ Managed Agents (beta)</h3><p>Anthropic runs the loop <i>and</i> a sandbox per session. Agents are stored, versioned configs; supports schedules and multi-agent.</p><span class="tag">Anthropic hosts</span></div>
+</div>
+<div class="arrow">▼ every option runs the same core loop</div>
+
+<div class="lane">3. Agent loop + agent tree</div>
+<div class="row">
+ <div class="box loop"><h3>The agent loop</h3>
+  <p>① The context (system prompt + task + history) goes to the model</p>
+  <p>② The model answers with text <b>or</b> tool calls</p>
+  <p>③ The harness runs the tools (subject to permission checks)</p>
+  <p>④ The results go back into the context → repeat until done</p>
+  <p style="margin-top:6px">Each turn costs tokens = context in + output. Long files and logs grow the context.</p></div>
+ <div class="box sub1"><h3>Subagents (agent → agent)</h3>
+  <p>When the harness gives an agent a "spawn agent" tool, it can start a child. Each child has its <b>own context</b> (own tokens) and returns only a summary.</p>
+<div class="tree">main session (main-session)
+ ├─ child: fullstack-engineer
+ │   └─ grandchild: Explore  (if allowed)
+ └─ child: code-reviewer</div>
+  <p>Guard rails: limit tools and depth, set budgets, stop/kill.</p></div>
+</div>
+<div class="arrow">▼ lifecycle events</div>
+
+<div class="lane">4. Observe and control</div>
+<div class="row">
+ <div class="box hook"><h3>Hooks (shell commands on events)</h3>
+  <p>SessionStart · UserPromptSubmit · PreToolUse · PostToolUse · Stop · SubagentStart · SubagentStop · SessionEnd</p>
+  <p><b>0 tokens</b> unless the hook prints text that is fed back to the model (added context or a block reason).</p>
+  <p>PreToolUse can <b>block</b> a command, which is how policy gets enforced.</p></div>
+ <div class="box mon"><h3>Your own monitor (dashboard)</h3>
+  <p>observe_hook.py writes session/agent id + event + time → events log / SQLite → projector → Live Map tree, History, alerts.</p>
+  <p>Also reads the transcripts (agent-*.jsonl) for token usage.</p></div>
+</div>
+</body></html>
