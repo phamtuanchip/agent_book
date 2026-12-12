@@ -1,0 +1,35 @@
+# Code for the book
+
+Every sample here runs, and every module has tests that run offline (no API key, no network).
+
+| Path | Chapter | What it is |
+|---|---|---|
+| `examples/manual_loop.py` | 1 | The agent loop by hand on the Messages API, with one fenced read-only tool |
+| `examples/sdk_first_agent.py` | 2 | A read-only agent on the Claude Agent SDK, with turn and budget limits |
+| `hooks/observe.py` | 8, 9 | A zero-token observer hook for Claude Code: one JSON line per event |
+| `hooks/guard_bash.py` | 7, 8 | A PreToolUse hook that blocks a few dangerous shell commands (exit code 2) |
+| `hooks/settings.example.json` | 8 | How to register both hooks in `.claude/settings.json` |
+| `garage/` | 18, 19 | A minimal, vendor-independent agent platform: catalogue, dispatcher, policy, ledger, runners |
+| `tests/` | all | `python -m unittest discover -s code/tests` |
+
+## Setup
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate
+pip install anthropic claude-agent-sdk      # only needed for the live examples
+python -m unittest discover -s code/tests   # offline; SDK tests are skipped if the SDK is missing
+```
+
+Credentials for the live examples: `ant auth login`, or set `ANTHROPIC_API_KEY`. Never commit a key.
+
+## The platform in one command
+
+```bash
+cd code
+python -m garage agents                       # list the catalogue
+python -m garage run --fake "hello"           # dry run, no model calls
+python -m garage run --agent reader "Summarize the files in this folder"   # real run on the Agent SDK
+```
+
+A real run works in `garage-work/<tenant>/<job>/`, which starts empty: copy the files the agent should see into it,
+or change `Dispatcher.run_job` to prepare the folder (a git checkout, an upload).

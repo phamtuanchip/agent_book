@@ -1,0 +1,49 @@
+"""Command line: python -m garage run --tenant demo --agent reader "Summarize README.md"
+
+Uses the Claude Agent SDK runner unless --fake is given (no model calls, for a dry run).
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+from pathlib import Path
+
+from .catalog import Catalog
+from .dispatcher import Dispatcher
+from .ledger import Ledger
+from .runners import ClaudeSDKRunner, ScriptedRunner
+
+HERE = Path(__file__).parent
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="garage")
+    parser.add_argument("command", choices=["agents", "run"])
+    parser.add_argument("prompt", nargs="?", default="")
+    parser.add_argument("--tenant", default="demo")
+    parser.add_argument("--agent", default="reader")
+    parser.add_argument("--db", default="garage.sqlite3")
+    parser.add_argument("--workroot", default="garage-work")
+    parser.add_argument("--fake", action="store_true", help="use a scripted runner, no model calls")
+    args = parser.parse_args()
+
+    catalog = Catalog.from_folder(HERE / "agents")
+    if args.command == "agents":
+        for name in catalog.names():
+            print(f"{name:12} {catalog.get(name).description}")
+        return
+
+    ledger = Ledger(args.db)
+    runner = ScriptedRunner([{"tool_name": "Read", "tool_input": {"file_path": "README.md"}}]) \
+        if args.fake else ClaudeSDKRunner()
+    dispatcher = Dispatcher(ledger, catalog, runner, args.workroot)
+    job = dispatcher.submit(args.tenant, args.agent, args.prompt)
+    asyncio.run(dispatcher.run_job(job))
+    for kind, data in ledger.events(job.id):
+        print(f"{kind:14} {data}")
+    print(f"status: {ledger.status(job.id)}  tenant spend: ${ledger.spent(args.tenant):.4f}")
+
+
+if __name__ == "__main__":
+    main()

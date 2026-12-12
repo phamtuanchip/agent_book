@@ -1,32 +1,52 @@
 # Handoff: Claude Agent Development book
 
-Snapshot of 2026-12-12, for whoever continues writing.
+Snapshot of 2026-12-12 (second session), for whoever continues writing.
 
 ## Where things are
 - Repo: https://github.com/phamtuanchip/agent_book (public, branch `main`).
 - Site: https://phamtuanchip.github.io/agent_book/ (GitHub Pages from `main` /, Jekyll theme Cayman, `jekyll-relative-links`
   turns `.md` links into `.html`). A push to `main` rebuilds it in about a minute.
-- Layout: `README.md` (home, table of contents, guide for writers) · `chapters/NN-*.md` · `assets/` (`diagram.html` is
-  the source of `agent-architecture.png`) · `_config.yml` · `CLAUDE.md` (standing rules for agents working here).
+- Layout: `README.md` (home, table of contents, guide for writers) · `chapters/NN-*.md` · `code/` (runnable samples and
+  the `garage` platform, offline tests) · `assets/` (`diagram.html` is the source of `agent-architecture.png`) ·
+  `_config.yml` · `CLAUDE.md` (standing rules for agents working here).
 
 ## Chapter status
 | Status | Chapters |
 |---|---|
-| Draft (content in place; expand + add examples) | 1 loop, 2 harnesses, 3 defining agents, 4 multi-agent, 7 guardrails, 8 hooks, 9 observability, 17 ecosystem comparison, A glossary, B sources |
-| Outline (header + bullets + "To write") | 5 context engineering, 6 tools & integrations, 10 cost, 11 reliability, 12 evals, 13 unattended agents, 14 human in the loop & governance, 15 case study (admin console), 16 practice project (ai-orchestration labs) |
+| Draft (full text, examples, pitfalls; each keeps a short "To write" list) | 0 car map, 1-14, 17, 18 platform architecture, 19 build a platform, A glossary, B sources |
+| Outline | 15 case study (admin console), 16 practice project (ai-orchestration labs) |
+
+## The backbone: the car map (Chapter 0)
+Every chapter opens with an "In the car" box. Keep the mapping consistent:
+model = driver · harness = engine and drivetrain · tools = controls · tokens = fuel · context window = field of view ·
+guardrails = brakes and barriers · hooks = sensors and interlocks · dashboard = instrument panel · orchestrator =
+fleet dispatcher · Anthropic = manufacturer (Messages API = engine only, Tool Runner = engine + gearbox, Agent SDK =
+rolling chassis, Managed Agents = leasing with chauffeur, Claude Code = finished car) · agent platform = dealership ·
+independent platform = multi-brand dealer. The book's goal: the reader can design and build an independent agent
+platform (Chapters 18-19).
+
+## Code
+- `code/examples`: manual loop (ch 1), first SDK agent (ch 2), mini eval harness (ch 12).
+- `code/hooks`: observer and PreToolUse guard for Claude Code, with `settings.example.json` (ch 7-8).
+- `code/garage`: minimal vendor-independent platform: contracts, catalogue, policy, ledger, dispatcher, runners (ch 19).
+- Tests: `python -m unittest discover -s code/tests` (offline; SDK-dependent tests skip without the SDKs). Checked with
+  `anthropic` 2.20.0 and `claude-agent-sdk` 0.2.193. No live API run was made in this session (no key): run
+  `python code/examples/sdk_first_agent.py` and `python -m garage run` once with a key before publishing widely.
 
 ## Suggested next steps (in order)
-1. Verify every "What Claude already offers (verify in the docs)" list in chapters 5, 6, 13 against the official docs and
-   link each item in Appendix B.
-2. Write chapters 1-4 fully, each with one runnable example (the Agent SDK `query()` sample in chapter 2: copy the API
-   names from the official docs, never guess).
-3. Chapter 16 labs 1-3 with starter code and tests (observer hook → transcript tokens → live tree).
-4. Re-check chapter 17 before publishing it widely. Items confirmed only from search snippets: the Codex subagent file
-   format, the Codex OpenTelemetry config, the Copilot IDE list, `claude mcp serve`; the Jules shutdown dates come from a
-   secondary source; the Antigravity CLI licence was not found.
-5. Chapter 15 after the admin console ships: architecture diagram, screenshots (desktop + 390 px), test list. Keep it
-   generic (see the publishing rules below).
-6. Optional: a better book theme (e.g. a sidebar navigation theme) once the chapters stabilise.
+1. Run the live examples once with an API key and paste real outputs and costs into chapters 1, 2 and 10.
+2. Redraw `assets/diagram.html` with the three levels (driver, dealership, manufacturer) and re-render the PNG
+   (1400x950).
+3. Chapter 19 exercises 1-3 (workdir preparation, timeout, HTTP gateway) with tests; then a `ManagedAgentsRunner`
+   copied from the official Managed Agents quickstart (never guess the API names).
+4. Chapter 16 labs 1-3 starter code (Lab 1 can start from `code/hooks/observe.py`).
+5. Re-check chapter 17 (items listed below) and the beta features named in chapters 2, 9, 13, 18.
+6. Chapter 15 after the admin console ships, kept generic.
+7. Optional: a Vietnamese edition, and a sidebar navigation theme.
+
+Open items from the first session for chapter 17: confirmed only from search snippets: the Codex subagent file format,
+the Codex OpenTelemetry config, the Copilot IDE list, `claude mcp serve`; the Jules shutdown dates come from a
+secondary source; the Antigravity CLI licence was not found.
 
 ## Publishing rules (the repo is public)
 - No company or client information: no company/product names from work, ticket keys, internal service or repo names,

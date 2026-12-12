@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.venv/
+garage.sqlite3
+garage-work/
+_site/

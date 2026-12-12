@@ -2,6 +2,10 @@
 
 **Status:** Outline · **Goal:** an end-to-end example that uses every chapter.
 
+> **In the car.** The owner's instrument panel showed warning lights but no way to open the bonnet. This chapter adds
+> a locked service hatch: full access to the engine bay, but only for the owner, with an alarm, a logbook and a kill
+> switch. It also shows a breakdown in practice: a delegated car that never handed over its deliveries.
+
 ## The story
 A personal monitoring dashboard (live agent tree, history, host health) only showed warnings; reading the logs still
 needed SSH. The goal: an **Admin** tab with a full-privilege web terminal on the host, usable from desktop and mobile.
