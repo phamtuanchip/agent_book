@@ -99,7 +99,9 @@ This table is the backbone of the book. Every later chapter refers back to it.
 | Other vendors' agents (OpenAI, GitHub, Google) | Other manufacturers | 17 |
 | An **independent** platform | A **multi-brand dealer**: sells and services cars with engines from more than one factory, and owns the customer relationship | 18 |
 
-![The car map](../assets/agent-architecture.png)
+![High-level design: manufacturer, dealership, driver's seat](../assets/agent-architecture.png)
+
+The detailed design of the dealership (the platform) is in [Chapter 18](18-agent-platform-architecture.md).
 
 ## The three businesses, and why the book follows them
 
@@ -159,4 +161,3 @@ The code in [`code/`](../code/README.md) runs and has tests. Product facts link 
 
 ## To write
 - A one-page printable version of the car map.
-- A redrawn diagram that shows the three levels (driver, dealership, manufacturer).

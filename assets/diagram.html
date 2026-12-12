@@ -1,69 +1,92 @@
 <!DOCTYPE html>
 <html><head><meta charset="utf-8"><style>
 *{box-sizing:border-box}
-body{margin:0;width:1400px;font:15px/1.35 "DejaVu Sans",sans-serif;background:#0f172a;color:#e2e8f0;padding:28px}
-h1{font-size:24px;margin:0 0 4px}
-.sub{color:#94a3b8;margin-bottom:20px}
-.row{display:flex;gap:16px;margin-bottom:14px}
-.box{border:1.5px solid #334155;border-radius:12px;padding:12px 14px;background:#1e293b;flex:1}
-.box h3{margin:0 0 6px;font-size:16px}
-.box p{margin:2px 0;color:#cbd5e1;font-size:13.5px}
-.lane{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#64748b;margin:6px 0 6px}
-.you{border-color:#38bdf8}.you h3{color:#38bdf8}
-.h1c{border-color:#a78bfa}.h1c h3{color:#a78bfa}
-.loop{border-color:#34d399}.loop h3{color:#34d399}
-.sub1{border-color:#fbbf24}.sub1 h3{color:#fbbf24}
-.hook{border-color:#f472b6}.hook h3{color:#f472b6}
-.mon{border-color:#22d3ee}.mon h3{color:#22d3ee}
-.arrow{text-align:center;color:#64748b;font-size:20px;margin:-4px 0 6px}
-.tree{font-family:"DejaVu Sans Mono",monospace;font-size:13px;color:#fde68a;white-space:pre;margin-top:6px}
-.tag{display:inline-block;border:1px solid #475569;border-radius:6px;padding:1px 6px;margin:2px 3px 0 0;font-size:12px;color:#cbd5e1}
+body{margin:0;width:1400px;height:950px;font:14px/1.35 "DejaVu Sans",sans-serif;background:#0f172a;color:#e2e8f0;padding:22px 26px;overflow:hidden}
+h1{font-size:23px;margin:0 0 2px}
+.sub{color:#94a3b8;margin-bottom:12px;font-size:13.5px}
+.tier{border:1.5px solid #334155;border-radius:14px;padding:10px 14px 12px;margin-bottom:10px;position:relative}
+.tier .head{display:flex;align-items:baseline;gap:12px;margin-bottom:8px}
+.tier .head b{font-size:16px;letter-spacing:.02em}
+.tier .head span{color:#94a3b8;font-size:12.5px}
+.car{margin-left:auto;font-size:12px;border:1px solid #475569;border-radius:20px;padding:2px 10px;color:#cbd5e1;white-space:nowrap}
+.row{display:flex;gap:10px}
+.box{border:1.3px solid #334155;border-radius:10px;padding:7px 10px;background:#1e293b;flex:1;min-width:0}
+.box h3{margin:0 0 3px;font-size:13.5px}
+.box p{margin:1px 0;color:#cbd5e1;font-size:12px}
+.box i{color:#94a3b8;font-style:normal;font-size:11.5px;display:block;margin-top:3px}
+.m{border-color:#a78bfa}.m>.head b,.m h3{color:#a78bfa}
+.d{border-color:#38bdf8}.d>.head b,.d h3{color:#38bdf8}
+.a{border-color:#34d399}.a>.head b,.a h3{color:#34d399}
+.u{border-color:#fbbf24}.u h3{color:#fbbf24}
+.g{border-color:#f472b6}.g h3{color:#f472b6}
+.c{border-color:#22d3ee}.c h3{color:#22d3ee}
+.arrow{text-align:center;color:#64748b;font-size:12.5px;margin:-3px 0 7px}
+.arrow b{color:#94a3b8;font-size:16px}
+.loop{display:grid;grid-template-columns:repeat(4,auto);justify-content:start;gap:5px;font-size:12.5px;color:#e2e8f0}
+.step{border:1px solid #34d399;border-radius:8px;padding:4px 7px;background:#052e2b;white-space:nowrap}
+.sep{color:#34d399;font-weight:bold}
+.legend{display:flex;gap:16px;color:#94a3b8;font-size:12px;margin-top:2px}
+.legend b{color:#e2e8f0;font-weight:normal}
 </style></head><body>
-<h1>How Claude agents work: high-level design</h1>
-<div class="sub">Who runs the loop, where the tools run, how agents spawn agents, and how hooks let you observe and control them</div>
+<h1>Claude agents, high-level design: manufacturer · dealership · driver's seat</h1>
+<div class="sub">Who builds the engines, who serves the customers, and what happens inside one agent run. Car analogy from Chapter 0 in grey.</div>
 
-<div class="lane">1. You / your app (create and manage)</div>
-<div class="row">
- <div class="box you"><h3>Interactive: Claude Code CLI</h3><p>You type and the session runs. Agents are defined in <b>.claude/agents/*.md</b> (prompt, tools, model) and skills in <b>.claude/skills</b>.</p></div>
- <div class="box you"><h3>Programmatic: your code</h3><p>A script, cron, web backend or CI starts agents, sends the task, reads the results and stops them. This is "create and manage agents yourself".</p></div>
+<div class="row" style="margin-bottom:8px">
+ <div class="box u" style="flex:1.2"><h3>Users and apps</h3><p>Developers in a terminal, a team's web UI, a backend, CI, a schedule. They ask for a <b>job</b>: "fix the failing build", "triage these tickets".</p><i>car: customers who want a trip</i></div>
+ <div class="box u"><h3>Interactive path</h3><p>Use the manufacturer's finished car directly: Claude Code (CLI, IDE, web, mobile).</p><i>car: drive the factory car yourself</i></div>
+ <div class="box u"><h3>Platform path</h3><p>Go through <b>your agent platform</b>, which runs agents for many users with limits, records and a bill.</p><i>car: book a trip at the dealership</i></div>
 </div>
-<div class="arrow">▼ choose a harness (who runs the agent loop)</div>
+<div class="arrow"><b>▼</b> jobs</div>
 
-<div class="lane">2. Harness options</div>
-<div class="row">
- <div class="box h1c"><h3>① Messages API: manual loop</h3><p>You write the <code>while stop_reason=="tool_use"</code> loop and every tool. Full control, most code.</p><span class="tag">you host</span></div>
- <div class="box h1c"><h3>② Tool Runner (anthropic SDK)</h3><p>The SDK runs the loop over tools <i>you</i> define. No built-in tools, no filesystem.</p><span class="tag">you host</span></div>
- <div class="box h1c"><h3>③ Claude Agent SDK</h3><p>Claude Code packaged as a library. <b>query(prompt, options)</b> gives you the built-in tools (Read/Edit/Bash/Grep/Web…), <b>subagents, hooks, MCP, permissions, sessions</b>.</p><span class="tag">you host</span><span class="tag">claude-agent-sdk</span></div>
- <div class="box h1c"><h3>④ Managed Agents (beta)</h3><p>Anthropic runs the loop <i>and</i> a sandbox per session. Agents are stored, versioned configs; supports schedules and multi-agent.</p><span class="tag">Anthropic hosts</span></div>
+<div class="tier d">
+ <div class="head"><b>YOUR INDEPENDENT AGENT PLATFORM</b><span>Chapters 13, 14, 18, 19 · built by you, vendor-neutral contracts and records</span><span class="car">the dealership (multi-brand dealer)</span></div>
+ <div class="row">
+  <div class="box"><h3>Gateway</h3><p>Auth → tenant, job API, UI, webhooks</p><i>front desk</i></div>
+  <div class="box"><h3>Catalogue</h3><p>Versioned agent specs: prompt, tools, model, limits</p><i>showroom</i></div>
+  <div class="box"><h3>Dispatcher</h3><p>Budget + quota check, queue, slots, retry, cancel</p><i>booking desk</i></div>
+  <div class="box"><h3>Runner adapters</h3><p>One per harness: Claude SDK, Managed Agents, other vendors</p><i>workshop bays</i></div>
+  <div class="box"><h3>Policy</h3><p>Tool allowlists, PreToolUse rules, approvals</p><i>rule book</i></div>
+  <div class="box"><h3>Ledger + stores</h3><p>Jobs, events, cost, audit, transcripts, artifacts</p><i>logbook, accounts</i></div>
+  <div class="box"><h3>Observability</h3><p>OpenTelemetry, live tree, alerts</p><i>fleet map</i></div>
+ </div>
 </div>
-<div class="arrow">▼ every option runs the same core loop</div>
+<div class="arrow"><b>▼</b> each job runs in its own sandbox through a harness &nbsp;·&nbsp; tools via MCP &nbsp;·&nbsp; secrets added by a proxy, never inside</div>
 
-<div class="lane">3. Agent loop + agent tree</div>
-<div class="row">
- <div class="box loop"><h3>The agent loop</h3>
-  <p>① The context (system prompt + task + history) goes to the model</p>
-  <p>② The model answers with text <b>or</b> tool calls</p>
-  <p>③ The harness runs the tools (subject to permission checks)</p>
-  <p>④ The results go back into the context → repeat until done</p>
-  <p style="margin-top:6px">Each turn costs tokens = context in + output. Long files and logs grow the context.</p></div>
- <div class="box sub1"><h3>Subagents (agent → agent)</h3>
-  <p>When the harness gives an agent a "spawn agent" tool, it can start a child. Each child has its <b>own context</b> (own tokens) and returns only a summary.</p>
-<div class="tree">main session (main-session)
- ├─ child: coder
- │   └─ grandchild: Explore  (if allowed)
- └─ child: reviewer</div>
-  <p>Guard rails: limit tools and depth, set budgets, stop/kill.</p></div>
+<div class="tier a">
+ <div class="head"><b>THE DRIVER'S SEAT: ONE AGENT RUN</b><span>Chapters 1-12 · the same loop in every harness</span><span class="car">one car on one trip</span></div>
+ <div class="row" style="align-items:stretch">
+  <div class="box" style="flex:2.7">
+   <h3>The agent loop</h3>
+   <div class="loop" style="margin:4px 0 5px">
+    <span class="step" style="font-size:11.5px">① context → model</span>
+    <span class="step" style="font-size:11.5px">② text or tool calls</span>
+    <span class="step" style="font-size:11.5px">③ harness runs tools</span>
+    <span class="step" style="font-size:11.5px">④ results back ↺</span>
+   </div>
+   <p>Ends when the model answers without a tool call, or a limit stops it (turns, budget, time). Every turn re-sends the context: cost grows with what the agent <b>reads</b>.</p>
+   <i>driver looks → decides → the engine acts → the driver looks again; tokens = fuel</i>
+  </div>
+  <div class="box"><h3>Context</h3><p>System prompt, CLAUDE.md, skills, memory, history; caching, compaction</p><i>field of view, handbook, logbook</i></div>
+  <div class="box"><h3>Tools</h3><p>Read/Edit/Bash/Grep/Web, custom tools, MCP servers</p><i>controls; MCP = standard socket</i></div>
+  <div class="box"><h3>Subagents</h3><p>Own context, return a summary; fresh or fork; depth/width/spend caps</p><i>second car on an errand</i></div>
+ </div>
+ <div class="row" style="margin-top:8px">
+  <div class="box g"><h3>Guardrails</h3><p>Tool lists, permission modes, OS sandbox, hooks, environment, human approval. Soft rules in prompts; anything dangerous also blocked by a hard layer.</p><i>brakes, seat belts, barriers, traffic law</i></div>
+  <div class="box g"><h3>Hooks</h3><p>SessionStart · PreToolUse · PostToolUse · SubagentStart/Stop · Stop. 0 tokens unless they print back. PreToolUse can deny.</p><i>sensors and interlocks</i></div>
+  <div class="box c"><h3>Instruments</h3><p>Stream messages, transcripts, OTel, cost per run (total_cost_usd); evals before changes.</p><i>instrument panel, dashcam, test track</i></div>
+ </div>
 </div>
-<div class="arrow">▼ lifecycle events</div>
+<div class="arrow"><b>▼</b> model calls</div>
 
-<div class="lane">4. Observe and control</div>
-<div class="row">
- <div class="box hook"><h3>Hooks (shell commands on events)</h3>
-  <p>SessionStart · UserPromptSubmit · PreToolUse · PostToolUse · Stop · SubagentStart · SubagentStop · SessionEnd</p>
-  <p><b>0 tokens</b> unless the hook prints text that is fed back to the model (added context or a block reason).</p>
-  <p>PreToolUse can <b>block</b> a command, which is how policy gets enforced.</p></div>
- <div class="box mon"><h3>Your own monitor (dashboard)</h3>
-  <p>observe_hook.py writes session/agent id + event + time → events log / SQLite → projector → Live Map tree, History, alerts.</p>
-  <p>Also reads the transcripts (agent-*.jsonl) for token usage.</p></div>
+<div class="tier m">
+ <div class="head"><b>THE MANUFACTURER: ANTHROPIC</b><span>Chapters 2, 17 · what you buy rather than build</span><span class="car">the car maker</span></div>
+ <div class="row">
+  <div class="box"><h3>Claude models</h3><p>Fable · Opus · Sonnet · Haiku, via the Messages API (and cloud partners)</p><i>engines</i></div>
+  <div class="box"><h3>Tool Runner</h3><p>anthropic SDK helper: loops over your own tools</p><i>engine + gearbox</i></div>
+  <div class="box"><h3>Claude Agent SDK</h3><p>Claude Code's harness as a library: built-in tools, permissions, hooks, subagents, sessions, MCP</p><i>rolling chassis</i></div>
+  <div class="box"><h3>Managed Agents (beta)</h3><p>Anthropic runs the loop and a sandbox per session; versioned agents, schedules</p><i>leasing with chauffeur</i></div>
+  <div class="box"><h3>Claude Code</h3><p>The finished agent: CLI, IDE, web, mobile, Remote Control</p><i>the factory's own car</i></div>
+ </div>
 </div>
+<div class="legend"><span>Other manufacturers (OpenAI, GitHub Copilot, Google) plug in as more <b>runner adapters</b> (Ch. 17)</span><span>Portable parts: <b>MCP</b> · <b>AGENTS.md</b> · <b>OpenTelemetry</b> · your own event schema</span></div>
 </body></html>

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;width:1600px;height:1150px;font:13px/1.35 "DejaVu Sans",sans-serif;background:#0f172a;color:#e2e8f0;padding:20px 24px;overflow:hidden}
+h1{font-size:22px;margin:0 0 2px}
+.sub{color:#94a3b8;margin-bottom:10px;font-size:13px}
+.zone{border:1.5px dashed #475569;border-radius:14px;padding:8px 10px 10px;position:relative}
+.zone>.zt{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8;margin-bottom:6px;display:flex;gap:10px}
+.zone>.zt b{font-weight:bold}
+.box{border:1.3px solid #334155;border-radius:10px;padding:6px 9px;background:#1e293b;position:relative}
+.box h3{margin:0 0 3px;font-size:13.5px;display:flex;align-items:center;gap:6px}
+.box p{margin:1px 0;color:#cbd5e1;font-size:11.8px}
+.box ul{margin:2px 0 0 15px;padding:0;color:#cbd5e1;font-size:11.6px}
+.box li{margin:0}
+.code{text-transform:none;letter-spacing:0;font-family:"DejaVu Sans Mono",monospace;font-size:10.8px;color:#fde68a}
+.car{color:#94a3b8;font-size:11px;font-style:normal;font-weight:normal;margin-left:auto}
+.n{display:inline-flex;align-items:center;justify-content:center;width:19px;height:19px;border-radius:50%;background:#f59e0b;color:#111827;font-size:11px;font-weight:bold;flex:none}
+.u{border-color:#fbbf24}.u h3{color:#fbbf24}
+.gw{border-color:#38bdf8}.gw h3{color:#38bdf8}
+.core{border-color:#60a5fa}.core h3{color:#93c5fd}
+.run{border-color:#34d399}.run h3{color:#34d399}
+.pol{border-color:#f472b6}.pol h3{color:#f472b6}
+.st{border-color:#c084fc}.st h3{color:#c084fc}
+.obs{border-color:#22d3ee}.obs h3{color:#22d3ee}
+.ext{border-color:#a78bfa}.ext h3{color:#a78bfa}
+.grid{display:grid;gap:10px}
+.arrow{color:#64748b;text-align:center;font-size:11.5px}
+.flow{counter-reset:f;margin:0;padding:0;list-style:none}
+.flow li{display:flex;gap:7px;margin:0 0 4px;font-size:11.8px;color:#cbd5e1}
+table{border-collapse:collapse;width:100%;font-size:11.3px}
+td{border-top:1px solid #334155;padding:2px 4px;color:#cbd5e1;vertical-align:top}
+td:first-child{color:#e2e8f0;white-space:nowrap}
+</style></head><body>
+<h1>Independent agent platform: detailed design</h1>
+<div class="sub">Components, trust boundaries and the life of one job (Chapters 18-19). Orange numbers follow the request flow. Yellow monospace = the matching module in <span class="code">code/garage</span>.</div>
+
+<div class="grid" style="grid-template-columns:250px 1fr 470px;align-items:start">
+
+ <!-- column 1: outside + gateway -->
+ <div class="grid">
+  <div class="box u"><h3>Users, apps, CI, schedules</h3><p>Web UI, API clients, webhooks from git hosting, cron.</p><p style="color:#94a3b8">car: customers</p></div>
+  <div class="arrow">▼ HTTPS + identity token</div>
+  <div class="zone" style="border-color:#38bdf8">
+   <div class="zt"><b style="color:#38bdf8">Edge</b>trust boundary 1</div>
+   <div class="grid">
+    <div class="box gw"><h3><span class="n">1</span>Identity proxy</h3><p>OIDC / SSO; checks the token on HTTP and WebSocket; adds user + tenant headers.</p></div>
+    <div class="box gw"><h3>Gateway API <span class="car">front desk</span></h3>
+     <ul><li>POST /jobs, GET /jobs/{id}</li><li>GET /jobs/{id}/events (SSE)</li><li>POST /jobs/{id}/approve | cancel</li><li>Tenant bound from the token, <b>never</b> from the prompt</li><li>Rate limits per user</li></ul>
+     <p class="code">exercise 3 (Ch. 19)</p></div>
+    <div class="box gw"><h3>Web UI <span class="car">showroom window</span></h3><p>Catalogue, job form, live tree, approvals, spend.</p></div>
+   </div>
+  </div>
+  <div class="box pol"><h3>Per-tenant isolation</h3><ul><li>tenant from token only</li><li>folder + container per job</li><li>setting_sources=[], auto memory off, own CLAUDE_CONFIG_DIR</li><li>SessionStore prefix</li><li>egress rules + credentials</li><li>quota + budget</li></ul></div>
+  <div class="box obs"><h3><span class="n">9</span>Notifications</h3><p>Job done, needs approval, over budget, stuck. Chat, e-mail, mobile push.</p></div>
+ </div>
+
+ <!-- column 2: platform core -->
+ <div class="zone" style="border-color:#60a5fa">
+  <div class="zt"><b style="color:#93c5fd">Platform core</b>trust boundary 2 · no model calls · vendor-free contracts <span class="code">contracts.py</span></div>
+  <div class="grid" style="grid-template-columns:1fr 1fr">
+   <div class="box core"><h3><span class="n">2</span>Catalogue <span class="car">showroom</span></h3>
+    <ul><li>Agent specs in git (JSON/YAML), reviewed by PR</li><li>name, prompt, tools, model, effort, max_turns, max_budget_usd, runner</li><li>Validated on load: known tools, limits in range</li><li>Which tenants may use which agent</li></ul>
+    <p class="code">catalog.py · agents/*.json</p></div>
+   <div class="box core"><h3><span class="n">3</span>Dispatcher <span class="car">booking desk</span></h3>
+    <ul><li>submit: spec version, quota, budget check on <b>worst case</b></li><li>queue (DB table or message queue)</li><li>workers pull; bounded slots per host / tenant</li><li>wall-clock timeout, cancel, retry only if idempotent</li><li>dead-letter state for humans</li></ul>
+    <p class="code">dispatcher.py · BudgetExceeded</p></div>
+   <div class="box pol"><h3>Policy engine <span class="car">rule book</span></h3>
+    <ul><li>Platform rules + per-tenant rules</li><li>Tool allowlist per spec; permission mode <b>dontAsk</b></li><li>PreToolUse deny list (force push, rm -rf, curl|sh, env dump)</li><li>Actions that need approval (merge, deploy, send)</li></ul>
+    <p class="code">policy.py · make_pre_tool_use_hook</p></div>
+   <div class="box st"><h3><span class="n">8</span>Ledger <span class="car">logbook + accounts</span></h3>
+    <ul><li><b>jobs</b>: id, tenant, agent, spec version, status</li><li><b>events</b>: append-only, IDs not content</li><li><b>spend</b>: cost per job → per tenant</li><li>audit export per tenant; retention</li></ul>
+    <p class="code">ledger.py (SQLite → PostgreSQL)</p></div>
+   <div class="box st"><h3>Session + artifact stores <span class="car">records room</span></h3>
+    <ul><li>Transcripts via SDK <b>SessionStore</b>, prefix per tenant</li><li>Outputs: git branches, reports in object storage</li><li>Stricter access than the ledger (content)</li></ul></div>
+   <div class="box obs"><h3>Observability <span class="car">fleet map</span></h3>
+    <ul><li>OTel collector ← SDK telemetry + platform spans</li><li>Projector: events → live state, agent tree</li><li>Alerts: needs input, stuck, budget 80%, failure spike, policy hits, mirror_error</li></ul></div>
+   <div class="box core" style="grid-column:1 / span 2"><h3>Admin <span class="car">manager's office</span></h3><p>Tenants and quotas · budgets · approve catalogue changes · pin SDK and model versions · <b>kill switch</b> (stop dispatcher + all sessions) · eval lane in CI: guardrail evals + agent evals before any change ships</p></div>
+   <div class="box st"><h3>Event schema <span class="car">trip log line</span></h3>
+    <table><tr><td>ts, tenant, job_id</td><td>when, who, which trip</td></tr>
+    <tr><td>session_id</td><td>link to transcript, resume</td></tr>
+    <tr><td>agent_id, parent_agent_id, agent_type</td><td>rebuild the tree</td></tr>
+    <tr><td>kind</td><td>job.queued · job.started · tool.called · tool.blocked · job.timeout · job.finished</td></tr>
+    <tr><td>tool, cost_usd, turns, result</td><td>control used, fuel, outcome</td></tr></table></div>
+   <div class="box core"><h3>Scaling and limits <span class="car">depot size</span></h3>
+    <ul><li>One SDK subprocess per session; start near 1 GiB RAM, 5 GiB disk, 1 CPU per agent, then measure</li><li>agents per host = (RAM − overhead) / per-session peak</li><li>Session patterns: ephemeral · long-running · hybrid (SessionStore) · multi-agent container</li><li>Pin long sessions to a host by session_id; batch wide fan-outs (rate limits)</li></ul></div>
+  </div>
+ </div>
+
+ <!-- column 3: workers -->
+ <div class="grid">
+  <div class="zone" style="border-color:#34d399">
+   <div class="zt"><b style="color:#34d399">Worker host</b>trust boundary 3 · runs untrusted work</div>
+   <div class="box run" style="margin-bottom:8px"><h3><span class="n">4</span>Worker <span class="car">workshop</span></h3><p>Takes a job, prepares <b>/work/&lt;tenant&gt;/&lt;job&gt;</b> (git checkout on a new branch), starts a sandbox, picks the runner named in the spec.</p></div>
+   <div class="zone" style="border-color:#10b981;border-style:solid;background:#0b1f1a">
+    <div class="zt"><b style="color:#6ee7b7">Sandbox per job</b>container · CPU/RAM caps · ephemeral disk · egress only via proxy · no secrets</div>
+    <div class="box run" style="margin-bottom:7px"><h3><span class="n">5</span>Runner adapter <span class="car">bay</span></h3>
+     <p>Maps AgentSpec → harness options; harness messages → platform events → RunResult.</p>
+     <table><tr><td>ClaudeSDKRunner</td><td>Agent SDK query(): tools, allowed_tools, dontAsk, cwd, setting_sources=[], auto memory off, max_turns, max_budget_usd, effort, hooks</td></tr>
+     <tr><td>ManagedAgentsRunner</td><td>agent ID + session + events (beta), Anthropic or self-hosted sandbox</td></tr>
+     <tr><td>OtherVendorRunner</td><td>same contract, another provider (Ch. 17)</td></tr>
+     <tr><td>ScriptedRunner</td><td>no model: tests and demos</td></tr></table>
+     <p class="code">runners.py</p></div>
+    <div class="box run"><h3><span class="n">6</span>Harness: Claude Agent SDK <span class="car">chassis + driver</span></h3>
+     <p>claude subprocess: loop, built-in tools (Read/Edit/Bash/Grep…), subagents (depth ≤ N, width ≤ M), compaction, transcript. PreToolUse hook → policy → <b>allow / deny</b>; every call → event.</p></div>
+   </div>
+  </div>
+  <div class="arrow">▼ outbound only through the proxy</div>
+  <div class="zone" style="border-color:#a78bfa">
+   <div class="zt"><b style="color:#a78bfa">Egress</b>trust boundary 4</div>
+   <div class="grid" style="grid-template-columns:1fr 1fr">
+    <div class="box ext"><h3><span class="n">7</span>Credential + egress proxy <span class="car">key cabinet</span></h3><p>Host allowlist per tenant; injects API keys and tokens after the request leaves the sandbox; logs requests.</p></div>
+    <div class="box ext"><h3>Tool gateway (MCP) <span class="car">parts counter</span></h3><p>MCP servers for company systems; check tenant + scope on every call; return short, named results.</p></div>
+    <div class="box ext"><h3>Model provider <span class="car">manufacturer</span></h3><p>Claude API (or Bedrock, Vertex…); another vendor for its runner.</p></div>
+    <div class="box ext"><h3>Git hosting, web</h3><p>Branch push, draft PR; allowlisted sites only. Merge needs approval.</p></div>
+   </div>
+  </div>
+ </div>
+</div>
+
+<div class="grid" style="grid-template-columns:1.25fr 1fr;margin-top:10px">
+ <div class="box" style="border-color:#f59e0b"><h3 style="color:#fbbf24">Life of one job</h3>
+  <ol class="flow">
+   <li><span class="n">1</span><span>User sends POST /jobs {agent: "fixer", repo, task}. Identity proxy verifies the token; the gateway binds the tenant.</span></li>
+   <li><span class="n">2</span><span>Catalogue returns the <b>fixer</b> spec and its version; the tenant must be allowed to use it.</span></li>
+   <li><span class="n">3</span><span>Dispatcher checks quota and spent + max_budget_usd ≤ tenant budget, writes <b>job.queued</b>, enqueues.</span></li>
+   <li><span class="n">4</span><span>A worker with a free slot prepares the working folder and a sandbox.</span></li>
+   <li><span class="n">5</span><span>The runner renders the spec into harness options plus the policy hook, and starts the run.</span></li>
+   <li><span class="n">6</span><span>The agent loops; each tool call passes the hook (<b>tool.called</b> / <b>tool.blocked</b>); subagents report back.</span></li>
+   <li><span class="n">7</span><span>Model calls, MCP tools and pushes leave only through the proxy, which adds credentials.</span></li>
+   <li><span class="n">8</span><span>ResultMessage → RunResult: status, cost, turns, session_id; artifacts stored; <b>job.finished</b>.</span></li>
+   <li><span class="n">9</span><span>User is notified; the draft PR waits for <b>approve</b>; the approval and merge are audited.</span></li>
+  </ol></div>
+ <div class="box" style="border-color:#475569"><h3>Design rules</h3>
+  <ul style="font-size:11.8px">
+   <li><b>Vendor-free core</b>: only runner adapters import an SDK (grep test).</li>
+   <li><b>Tenant isolation on every layer</b>: identity, folder, container, settings, sessions, network, secrets, budget.</li>
+   <li><b>Worst-case budgets</b> before start; caps inside the harness; timeout outside it.</li>
+   <li><b>Hard layers for anything dangerous</b>: tools, sandbox, proxy, tokens, approvals; prompts are advice.</li>
+   <li><b>Record IDs, not content</b> in events; content in access-controlled stores.</li>
+   <li><b>Save early</b>: push branches and artifacts during the run, not only at the end.</li>
+   <li><b>Everything as code</b>: specs, policy, hooks, evals in git with owners and versions.</li>
+   <li><b>Exit plan</b>: every spec renderable for a second runner; open formats (MCP, AGENTS.md, OTel).</li>
+  </ul></div>
+</div>
+</body></html>

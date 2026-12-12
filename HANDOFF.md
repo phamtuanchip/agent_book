@@ -35,8 +35,9 @@ platform (Chapters 18-19).
 
 ## Suggested next steps (in order)
 1. Run the live examples once with an API key and paste real outputs and costs into chapters 1, 2 and 10.
-2. Redraw `assets/diagram.html` with the three levels (driver, dealership, manufacturer) and re-render the PNG
-   (1400x950).
+2. Diagrams are done: `assets/diagram.html` → `agent-architecture.png` (1400x950, high level: manufacturer,
+   dealership, driver's seat) and `assets/platform-detail.html` → `platform-detail.png` (1600x1150, detailed platform
+   design). Re-render both with Playwright after any edit; keep them in step with chapters 0 and 18.
 3. Chapter 19 exercises 1-3 (workdir preparation, timeout, HTTP gateway) with tests; then a `ManagedAgentsRunner`
    copied from the official Managed Agents quickstart (never guess the API names).
 4. Chapter 16 labs 1-3 starter code (Lab 1 can start from `code/hooks/observe.py`).

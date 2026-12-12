@@ -67,6 +67,17 @@ Independence does not mean using no vendor. It means you can change your mind.
                  model provider API (the manufacturer's engine)
 ```
 
+### Detailed design
+
+The same platform with its trust boundaries, the modules of [`code/garage`](https://github.com/phamtuanchip/agent_book/tree/main/code/garage)
+and the nine steps of one job (described in "Request flow" below):
+
+![Detailed design of an independent agent platform](../assets/platform-detail.png)
+
+Four trust boundaries: the **edge** (identity proxy and gateway), the **platform core** (no model calls, no
+untrusted code), the **worker host** with a **sandbox per job** (runs untrusted work, holds no secrets), and
+**egress** (every outbound call goes through a proxy that adds credentials and enforces allowlists).
+
 ## The contracts that keep you independent
 
 Everything above the runner adapters speaks **your** types. A minimal set, as in
@@ -206,6 +217,6 @@ Write it while things are good:
 - **Pretending to be the manufacturer**: branding and login rules apply (Chapter 2).
 
 ## To write
-- A sequence diagram for the request flow, and a redrawn architecture image.
+- A sequence diagram for the request flow.
 - A `ManagedAgentsRunner` adapter, from the official quickstart, implementing the same `Runner` contract.
 - A second-vendor adapter sketch, mapping tools, permissions and hooks.
