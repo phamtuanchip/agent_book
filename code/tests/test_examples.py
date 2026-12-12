@@ -1,0 +1,78 @@
+"""Tests for code/examples. No network: the Anthropic client is faked."""
+
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples"))
+
+try:
+    import manual_loop
+except ImportError:  # anthropic not installed
+    manual_loop = None
+
+
+def block(**kw):
+    return SimpleNamespace(**kw)
+
+
+class FakeMessages:
+    def __init__(self, responses):
+        self.responses = list(responses)
+        self.calls = []
+
+    def create(self, **kwargs):
+        self.calls.append({**kwargs, "messages": list(kwargs["messages"])})
+        return self.responses.pop(0)
+
+
+class FakeClient:
+    def __init__(self, responses):
+        self.beta = SimpleNamespace(messages=FakeMessages(responses))
+
+
+@unittest.skipIf(manual_loop is None, "anthropic SDK not installed")
+class ManualLoopTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        (self.root / "chapters").mkdir()
+        (self.root / "chapters" / "01.md").write_text("x")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_tool_then_answer(self):
+        client = FakeClient([
+            block(stop_reason="tool_use", content=[
+                block(type="tool_use", id="t1", name="list_files", input={"folder": "chapters"})]),
+            block(stop_reason="end_turn", content=[block(type="text", text="One file: 01.md")]),
+        ])
+        answer = manual_loop.run_agent(client, "which files?", self.root)
+        self.assertEqual(answer, "One file: 01.md")
+        second_call = client.beta.messages.calls[1]
+        tool_result = second_call["messages"][-1]["content"][0]
+        self.assertEqual(tool_result["tool_use_id"], "t1")
+        self.assertIn("chapters/01.md", tool_result["content"])
+        self.assertFalse(tool_result["is_error"])
+
+    def test_fence_refuses_parent_folder(self):
+        text, is_error = manual_loop.list_files(self.root, "..")
+        self.assertTrue(is_error)
+        self.assertIn("outside", text)
+
+    def test_turn_limit(self):
+        looping = block(stop_reason="tool_use", content=[
+            block(type="tool_use", id="t", name="list_files", input={"folder": "chapters"})])
+        client = FakeClient([looping] * 3)
+        self.assertIn("reached 3 turns", manual_loop.run_agent(client, "x", self.root, max_turns=3))
+
+    def test_refusal(self):
+        client = FakeClient([block(stop_reason="refusal", content=[])])
+        self.assertIn("declined", manual_loop.run_agent(client, "x", self.root))
+
+
+if __name__ == "__main__":
+    unittest.main()
