@@ -1,0 +1,8 @@
+title: Claude Agent Development
+description: A practical book on building, running, observing and governing AI agents with Claude
+theme: jekyll-theme-cayman
+plugins:
+  - jekyll-relative-links
+relative_links:
+  enabled: true
+  collections: false
