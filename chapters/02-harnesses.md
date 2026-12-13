@@ -55,6 +55,37 @@ Với một **nền tảng agent** (chương 18-19), câu trả lời thường 
 điều phối, chính sách và sổ cái của riêng bạn, và Managed Agents như một "loại khoang" thứ hai khi bạn không muốn tự
 host sandbox.
 
+## Cùng một việc trên bốn harness
+
+Việc của chương 1: "trong `chapters/` có những file Markdown nào?". Bốn cách làm, đặt cạnh nhau:
+
+| | 1. Vòng lặp tự viết | 2. Tool Runner (beta) | 3. Agent SDK | 4. Managed Agents (beta) |
+|---|---|---|---|---|
+| File | [`manual_loop.py`](../code/examples/manual_loop.py) | [`tool_runner_loop.py`](../code/examples/tool_runner_loop.py) | [`sdk_first_agent.py`](../code/examples/sdk_first_agent.py) | [`managed_runner.py`](../code/garage/managed_runner.py) |
+| Số dòng (gồm chú thích) | 107 | 56 | 60 | 81 |
+| Công cụ `list_files` | Bạn viết schema JSON và hàm | Bạn viết hàm; schema sinh từ docstring | **Không viết**: dùng `Glob` có sẵn | Không viết: bộ công cụ `agent_toolset_20260401` có `glob` |
+| Vòng lặp | Bạn viết | Runner | SDK | Máy chủ của Anthropic |
+| Hàng rào "không ra khỏi thư mục" | Trong hàm của bạn | Trong hàm của bạn | `cwd` + quyền của SDK, thêm hook nếu cần | Sandbox của Anthropic |
+| Chạy ở đâu | Máy của bạn | Máy của bạn | Máy của bạn (tiến trình Claude Code) | Sandbox của Anthropic |
+
+Số đo thật cho cách 3 (2026-12-13; công cụ chỉ có `Glob`, `effort="low"`):
+
+| Model | Lượt | Token đầu vào | Token đầu ra | Chi phí | Kết quả |
+|---|---|---|---|---|---|
+| `opus` | 2 | 3.414 | 242 | $0,0206 | 23 file, đúng |
+| `haiku` | 2 | 3.517 | 423 | $0,0008 | 23 file, đúng |
+
+Cùng một việc, cùng số lượt, chi phí chênh khoảng **25 lần** chỉ vì model. Với việc liệt kê file, model nhỏ là đủ; chương
+10 bàn chuyện chọn model theo việc.
+
+Cách 1, 2 và 4 cần API key nên **chưa chạy được** trong môi trường viết sách (chỉ có test offline cho phần công cụ và
+runner). Khi chạy, hãy ghi số lượt, token và chi phí vào cùng bảng; dự đoán hợp lý là cách 1 và 2 có ngữ cảnh nhỏ nhất
+(chỉ một công cụ, system prompt ngắn), còn cách 3 và 4 mang theo system prompt và bộ công cụ của harness, đổi lại là có
+sẵn mọi thứ. Đừng tin dự đoán này cho tới khi bạn đo.
+
+Bài học: số dòng code không khác nhau nhiều; thứ khác nhau là **ai giữ hàng rào** và **xe chạy ở đâu**. Đó cũng là hai
+câu hỏi đầu tiên của cây quyết định ở trên.
+
 ## Claude Agent SDK
 
 Theo trang tổng quan chính thức, Agent SDK cho bạn "the same tools, agent loop, and context management that power
@@ -169,5 +200,5 @@ cho tới khi bạn xóa ([overview](https://platform.claude.com/docs/en/managed
 - **Xây sản phẩm trên đăng nhập gói claude.ai.** Hãy dùng thông tin xác thực API cho sản phẩm.
 
 ## Cần viết
-- Cùng một việc trên cả bốn harness, đặt cạnh nhau, kèm số token.
+- Số đo thật của cách 1, 2 và 4 trong bảng "Cùng một việc trên bốn harness" (cần API key).
 - Quickstart Managed Agents bằng Python, chép từ quickstart chính thức.
