@@ -18,6 +18,7 @@ bằng tiếng Anh.
 
 - Tổng quan tool use (Messages API): https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview
 - Cửa sổ ngữ cảnh: https://platform.claude.com/docs/en/build-with-claude/context-windows
+- Tool Runner (beta; `@beta_tool`, `max_iterations`, `until_done`): https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-runner
 - Agent SDK, agent loop (loại message, giới hạn, chế độ quyền, subtype của kết quả):
   https://code.claude.com/docs/en/agent-sdk/agent-loop
 - Agent SDK, tham chiếu Python: https://code.claude.com/docs/en/agent-sdk/python

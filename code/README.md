@@ -5,6 +5,7 @@ Every sample here runs, and every module has tests that run offline (no API key,
 | Path | Chapter | What it is |
 |---|---|---|
 | `examples/manual_loop.py` | 1 | The agent loop by hand on the Messages API, with one fenced read-only tool |
+| `examples/tool_runner_loop.py` | 1, 2 | The same agent with the SDK's Tool Runner (beta): `@beta_tool`, `ToolError`, `max_iterations` |
 | `examples/sdk_first_agent.py` | 2 | A read-only agent on the Claude Agent SDK, with turn and budget limits |
 | `hooks/observe.py` | 8, 9 | A zero-token observer hook for Claude Code: one JSON line per event |
 | `hooks/guard_bash.py` | 7, 8 | A PreToolUse hook that blocks a few dangerous shell commands (exit code 2) |

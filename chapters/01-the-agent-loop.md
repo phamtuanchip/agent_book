@@ -103,6 +103,56 @@ python code/examples/manual_loop.py "Which Markdown files are in chapters/?"
 Các test trong [`code/tests/test_examples.py`](../code/tests/test_examples.py) thay client API bằng một bản giả, nên
 chạy được offline: `python -m unittest discover -s code/tests`.
 
+## Cùng vòng lặp đó, với Tool Runner
+
+Vòng lặp ở trên bạn tự viết từng dòng: gọi model, xem `stop_reason`, chạy công cụ, ghép `tool_result`, gọi lại. SDK
+`anthropic` có sẵn một **Tool Runner** (**beta**,
+[tài liệu](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-runner)) làm đúng những việc đó. Ví von:
+xe số sàn và xe số tự động. Động cơ, tài xế và đường đi giống nhau; chỉ việc sang số không còn là của bạn.
+
+[`code/examples/tool_runner_loop.py`](../code/examples/tool_runner_loop.py), phần quan trọng:
+
+```python
+from anthropic import Anthropic, beta_tool
+from anthropic.lib.tools import ToolError
+
+
+@beta_tool
+def list_files(folder: str) -> str:
+    """List the files in a folder of the project, one path per line.
+
+    Args:
+        folder: Folder relative to the project root, e.g. 'chapters'.
+    """
+    target = (ROOT / folder).resolve()
+    if ROOT.resolve() not in (target, *target.parents):
+        raise ToolError(f"Refused: {folder!r} is outside the project.")   # về Claude với is_error: true
+    ...
+
+
+runner = client.beta.messages.tool_runner(
+    model=MODEL, max_tokens=16000, tools=[list_files], max_iterations=10,
+    messages=[{"role": "user", "content": task}],
+)
+final = runner.until_done()
+```
+
+| | Tự viết (`manual_loop.py`) | Tool Runner (`tool_runner_loop.py`) |
+|---|---|---|
+| Vòng `for`, kiểm `stop_reason`, ghép `tool_result` | Bạn viết | Runner làm |
+| Schema của công cụ | Bạn viết JSON Schema | Sinh từ chữ ký hàm và docstring (`@beta_tool`) |
+| Công cụ báo lỗi | Trả `is_error: True` bằng tay | `raise ToolError(...)`; ngoại lệ khác cũng thành `is_error`, kèm log |
+| Giới hạn lượt | `for _ in range(max_turns)` | `max_iterations` |
+| Hàng rào an toàn của công cụ | Của bạn | **Vẫn của bạn**: runner không kiểm tham số thay bạn |
+| Khi cần xen vào giữa các lượt | Sửa vòng lặp | Lặp `for message in runner:` và `break`, hoặc `append_messages()` |
+
+Thứ không đổi là thứ quan trọng nhất: **hàng rào trong công cụ**. Runner gọi hàm của bạn với tham số do model chọn,
+giống hệt vòng lặp tự viết. Test offline (`ToolRunnerExampleTest` trong `code/tests/test_examples.py`) kiểm schema sinh
+ra từ docstring và hàng rào `../..`; lần gọi model thật cần API key nên chưa được chạy khi viết sách.
+
+Chương 2 đặt Tool Runner cạnh ba harness khác; điểm khác lớn nhất so với Agent SDK là Tool Runner **chỉ** chạy công cụ
+của bạn, không có sẵn công cụ đọc file, chạy lệnh hay subagent.
+
 ## Mô hình chi phí: xăng cho mỗi km tăng theo độ dài chuyến
 
 Mỗi lượt tính tiền **toàn bộ token đầu vào** (cả ngữ cảnh) cộng với **token đầu ra**. Ngữ cảnh lớn dần theo mỗi kết
@@ -161,4 +211,4 @@ Trong chiếc xe: không ai thuê tài xế riêng chỉ để lùi xe ba mét r
 
 ## Cần viết
 - Sơ đồ một lượt có tool call (thay cho bản phác thảo bằng chữ ở trên).
-- Cùng vòng lặp đó viết bằng Tool Runner, để so sánh với chương 2.
+- Chạy thật `tool_runner_loop.py` với API key, ghi số lượt và chi phí cạnh `manual_loop.py`.

@@ -103,3 +103,25 @@ class MiniEvalTest(unittest.TestCase):
 
     def test_forbidden_text_fails(self):
         self.assertFalse(mini_eval.grade(self.cases[0], "01-the-agent-loop.md, 99-made-up.md"))
+
+
+class ToolRunnerExampleTest(unittest.TestCase):
+    """Chapter 1: the Tool Runner version. Offline: the tool's schema and fence, not the model call."""
+
+    def setUp(self):
+        try:
+            import tool_runner_loop
+        except ImportError:
+            self.skipTest("needs the anthropic package")
+        self.mod = tool_runner_loop
+
+    def test_schema_from_docstring(self):
+        spec = self.mod.list_files.to_dict()
+        self.assertEqual(spec["name"], "list_files")
+        self.assertEqual(spec["input_schema"]["required"], ["folder"])
+        self.assertIn("relative to the project root", spec["input_schema"]["properties"]["folder"]["description"])
+
+    def test_fence(self):
+        from anthropic.lib.tools import ToolError
+        with self.assertRaises(ToolError):
+            self.mod.list_files.call({"folder": "../.."})
