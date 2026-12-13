@@ -11,6 +11,7 @@ Every sample here runs, and every module has tests that run offline (no API key,
 | `hooks/settings.example.json` | 8 | How to register both hooks in `.claude/settings.json` |
 | `garage/` | 18, 19 | A minimal, vendor-independent agent platform: catalogue, dispatcher, policy, ledger, runners |
 | `watchtower/` | 9, 10, 16 | Read-only dashboard: token usage from transcripts, Live Map of sessions and subagents from hook events, a local web page, SQLite history |
+| `admin/` | 7, 15 | A guarded admin service: JWT checked at the origin, e-mail allowlist, Origin + CSRF, kill switch, allowlisted actions, audit log |
 | `tests/` | all | `python -m unittest discover -s code/tests` |
 
 ## The dashboard (Chapter 16)

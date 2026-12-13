@@ -112,7 +112,7 @@ Cách phòng thủ:
 ### Công cụ quyền lực
 
 Shell root, công cụ deploy, ghi cơ sở dữ liệu, API thanh toán: chạy chúng như một tiến trình riêng có xác thực riêng
-cho mỗi yêu cầu, nút dừng khẩn, log kiểm toán và bước duyệt của con người. Terminal web ở chương 15 là một ví dụ cụ thể.
+cho mỗi yêu cầu, nút dừng khẩn, log kiểm toán và bước duyệt của con người. Dịch vụ admin ở [chương 15](15-case-study-admin-console.md) (code: [`code/admin`](../code/admin)) là một ví dụ cụ thể, có test.
 
 ### Rò rỉ giữa các tenant (nền tảng)
 
@@ -145,5 +145,4 @@ con người        duyệt khi merge, deploy, gửi tin nhắn ra ngoài
   ([SDK subagents](https://code.claude.com/docs/en/agent-sdk/subagents)).
 
 ## Cần viết
-- Một ví dụ cụ thể: terminal web được bảo vệ bởi identity proxy + allowlist + CSRF + kiểm toán (chương 15).
 - Một bài tập red-team: chỉ dẫn bị cài trong một trang web được tải về, và lớp nào chặn được nó.

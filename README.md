@@ -48,7 +48,7 @@ Code). Nền tảng agent là **đại lý ô tô** phục vụ khách hàng d�
 | 18 | [Thiết kế nền tảng agent độc lập](chapters/18-agent-platform-architecture.md) | Nháp |
 | 19 | [Tự xây: nền tảng agent tối giản trên Claude Agent SDK](chapters/19-build-a-minimal-platform.md) | Nháp |
 | | **Phần IV. Thực hành và thị trường** | |
-| 15 | [Tình huống thực tế: trang quản trị web do agent xây](chapters/15-case-study-admin-console.md) | Dàn ý |
+| 15 | [Tình huống thực tế: trang quản trị web do agent xây](chapters/15-case-study-admin-console.md) | Nháp |
 | 16 | [Dự án thực hành: ai-orchestration, dashboard agent tự làm](chapters/16-practice-project-ai-orchestration.md) | Nháp |
 | 17 | [So sánh các hệ sinh thái agent: Claude, OpenAI, GitHub Copilot, Google](chapters/17-ecosystem-comparison.md) | Nháp |
 | 20 | [Bản đồ hệ sinh thái Claude: từ động cơ đến chiếc xe trong showroom](chapters/20-claude-ecosystem-map.md) | Nháp |
