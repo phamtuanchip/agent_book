@@ -189,3 +189,31 @@ class GatewayTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ApprovalPolicyTest(GatewayTest):
+    """Chapter 14: two approvers for a risky agent, and approvals that expire."""
+
+    def submit_and_wait(self, dev):
+        job_id = self.call("POST", "/jobs", dev, {"agent": "fixer", "prompt": "typo"})[1]["id"]
+        self.assertEqual(self.wait(job_id, dev)["status"], "needs_approval")
+        return job_id
+
+    def test_two_approvers_needed(self):
+        self.gateway.required_approvals = {"fixer": 2}
+        dev, lead, sec = ("dev", "acme", "member"), ("lead", "acme", "approver"), ("sec", "acme", "approver")
+        job_id = self.submit_and_wait(dev)
+        status, body = self.call("POST", f"/jobs/{job_id}/approve", lead)
+        self.assertEqual((status, body["status"], body["approvals"], body["required"]), (200, "needs_approval", 1, 2))
+        self.assertEqual(self.call("POST", f"/jobs/{job_id}/approve", lead)[0], 409)   # same person twice
+        status, body = self.call("POST", f"/jobs/{job_id}/approve", sec)
+        self.assertEqual(body["status"], "merged")
+
+    def test_expired_request_is_not_merged(self):
+        dev, lead = ("dev", "acme", "member"), ("lead", "acme", "approver")
+        job_id = self.submit_and_wait(dev)
+        self.gateway.clock = lambda: time.time() + 73 * 3600
+        self.assertEqual(self.call("POST", f"/jobs/{job_id}/approve", lead)[0], 410)
+        self.assertEqual(self.wait(job_id, dev)["status"], "expired")
+        main_files = sh(Path(self.tmp.name), "git", "--git-dir", str(self.remote), "ls-tree", "--name-only", "main")
+        self.assertNotIn("FIX.md", main_files)

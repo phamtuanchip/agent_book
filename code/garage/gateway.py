@@ -19,6 +19,7 @@ import json
 import re
 import sys
 import threading
+import time
 from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -34,8 +35,13 @@ JOB_PATH = re.compile(r"^/jobs/([0-9a-f]{12})(/events|/approve)?$")
 
 
 class Gateway:
-    def __init__(self, dispatcher: Dispatcher, ledger: Ledger, secret: bytes, audience: str = "garage"):
+    def __init__(self, dispatcher: Dispatcher, ledger: Ledger, secret: bytes, audience: str = "garage",
+                 required_approvals: dict[str, int] | None = None, approval_ttl_s: float = 72 * 3600,
+                 clock=time.time):
         self.dispatcher, self.ledger, self.secret, self.audience = dispatcher, ledger, secret, audience
+        # Chapter 14: risky agents need more than one approver; an approval request does not wait forever.
+        self.required_approvals = required_approvals or {}
+        self.approval_ttl_s, self.clock = approval_ttl_s, clock
         self.loop = asyncio.new_event_loop()
         self.thread = threading.Thread(target=self.loop.run_forever, daemon=True)
         self.thread.start()
@@ -70,10 +76,22 @@ class Gateway:
             raise Denied(403, "the person who asked cannot approve (four eyes)")
         if job["status"] != "needs_approval":
             raise Denied(409, f"job is {job['status']}, not needs_approval")
+        requested = self.ledger.event_time(job_id, "approval.requested") or 0.0
+        if self.clock() - requested > self.approval_ttl_s:
+            # A stale branch was reviewed against an old main; ask for a fresh run instead of merging it.
+            self.ledger.add_event(job_id, "approval.expired", {"after_s": self.approval_ttl_s})
+            self.ledger.set_status(job_id, "expired")
+            raise Denied(410, "approval request expired; run the job again")
         workspace = self.dispatcher.workspace
         if workspace is None or not hasattr(workspace, "merge"):
             raise Denied(409, "no workspace to merge into")
+        granted = [d["by"] for kind, d in self.ledger.events(job_id) if kind == "approval.granted"]
+        if claims["sub"] in granted:
+            raise Denied(409, "you already approved this job")
         self.ledger.add_event(job_id, "approval.granted", {"by": claims["sub"]})
+        need = self.required_approvals.get(job["agent"], 1)
+        if len(granted) + 1 < need:
+            return {"status": "needs_approval", "approvals": len(granted) + 1, "required": need}
         commit = workspace.merge(job_id)
         self.ledger.add_event(job_id, "job.merged", {"commit": commit})
         self.ledger.set_status(job_id, "merged")

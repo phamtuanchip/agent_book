@@ -83,6 +83,23 @@ này?" luôn có câu trả lời: một dòng `approval.granted` với tên ng�
 
 Một lần chạy thật của quy trình này (agent sửa một lỗi, $0,073, dừng ở `needs_approval`) được ghi ở chương 19.
 
+### Hai người duyệt, và lời xin duyệt có hạn
+
+Hai luật thêm vào cùng quy trình (`Gateway(required_approvals=..., approval_ttl_s=...)` trong
+[`garage/gateway.py`](../code/garage/gateway.py), test trong `ApprovalPolicyTest`):
+
+| Luật | Cách làm | Kết quả HTTP | Vì sao |
+|---|---|---|---|
+| Agent rủi ro cần **hai** người duyệt | `required_approvals={"fixer": 2}`: lần duyệt đầu chỉ ghi `approval.granted`, trả `{"status": "needs_approval", "approvals": 1, "required": 2}`; lần thứ hai (người **khác**) mới merge | 200; cùng người duyệt hai lần: 409 | Một người có thể nhìn sót; hai người khác nhau khó sót cùng một chỗ. Người gửi job vẫn không được tính |
+| Lời xin duyệt **hết hạn** | Mặc định 72 giờ tính từ `approval.requested`; quá hạn thì ghi `approval.expired`, trạng thái `expired`, **không merge** | 410 | Nhánh cũ được viết trên một `main` cũ; duyệt nó hôm nay là duyệt thứ không còn đúng. Chạy lại job thì rẻ hơn gỡ một merge sai |
+
+Ví von: phiếu sửa xe cần chữ ký của cả tổ trưởng lẫn kiểm định viên khi đụng tới phanh; và một báo giá sửa chữa chỉ có
+hiệu lực trong vài ngày, vì giá phụ tùng (và tình trạng xe) thay đổi.
+
+Hai lựa chọn thiết kế cần cân nhắc cho hệ thống của bạn: số người duyệt nên gắn theo **agent** (như ở đây) hay theo
+**mức rủi ro của thay đổi** (số file, thư mục nhạy cảm như `infra/`); và khi hết hạn, có nên tự chạy lại job (tốn tiền)
+hay chỉ báo cho người gửi (ở đây chọn cách thứ hai).
+
 ## Dấu vết kiểm toán
 
 Với mỗi lần chạy, bạn phải trả lời được: ai yêu cầu, agent nào (và phiên bản nào), model nào, nó có quyền làm gì, nó đã
@@ -123,4 +140,4 @@ Trong chiếc xe: đại lý lo đăng ký, giấy tờ bảo hiểm và thủ t
 - **Không có người phụ trách** danh mục agent: định nghĩa trôi dạt mà không ai để ý.
 
 ## Cần viết
-- Quy trình duyệt nhiều cấp (hai người duyệt cho thay đổi rủi ro cao) và hết hạn duyệt.
+- Số người duyệt theo mức rủi ro của chính thay đổi (thư mục nhạy cảm, số dòng), thay vì theo loại agent.

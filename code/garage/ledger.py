@@ -113,3 +113,9 @@ class Ledger:
                GROUP BY day, j.agent ORDER BY day, j.agent""", (since,)).fetchall()
         keys = ("day", "agent", "jobs", "failed", "cost_usd", "mean_cost_usd")
         return [dict(zip(keys, row)) for row in rows]
+
+    @locked
+    def event_time(self, job_id: str, kind: str) -> float | None:
+        """When the first event of this kind was written for the job (for approval expiry)."""
+        row = self.db.execute("SELECT MIN(ts) FROM events WHERE job_id=? AND kind=?", (job_id, kind)).fetchone()
+        return row[0]
