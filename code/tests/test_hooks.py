@@ -61,5 +61,41 @@ class ObserverTest(unittest.TestCase):
         self.assertEqual(done.returncode, 0)
 
 
+class LintAfterEditTest(unittest.TestCase):
+    def edit(self, path):
+        return run("lint_after_edit.py", {"hook_event_name": "PostToolUse", "tool_name": "Edit",
+                                          "tool_input": {"file_path": str(path)}})
+
+    def test_reports_broken_python_and_stays_quiet_otherwise(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            good, bad, text = Path(tmp) / "good.py", Path(tmp) / "bad.py", Path(tmp) / "notes.md"
+            good.write_text("x = 1\n")
+            bad.write_text("def f(:\n")
+            text.write_text("def f(:\n")
+            for path in (good, text, Path(tmp) / "missing.py"):
+                done = self.edit(path)
+                self.assertEqual((done.returncode, done.stdout), (0, ""))
+            done = self.edit(bad)
+            self.assertEqual(done.returncode, 0)                       # reports, never blocks
+            out = json.loads(done.stdout)["hookSpecificOutput"]
+            self.assertEqual(out["hookEventName"], "PostToolUse")
+            self.assertIn("bad.py", out["additionalContext"])
+
+
+class BackupBeforeCompactTest(unittest.TestCase):
+    def test_copies_transcript_and_prints_nothing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            transcript = Path(tmp) / "s.jsonl"
+            transcript.write_text('{"type": "user"}\n')
+            env = {**os.environ, "AGENT_BACKUP_DIR": str(Path(tmp) / "backup")}
+            done = run("backup_before_compact.py", {"hook_event_name": "PreCompact", "trigger": "auto",
+                                                    "session_id": "abc-123/../x", "transcript_path": str(transcript)},
+                       env=env)
+            self.assertEqual((done.returncode, done.stdout), (0, ""))   # stdout would steer the summary
+            [copy] = (Path(tmp) / "backup").iterdir()
+            self.assertTrue(copy.name.startswith("abc-123x-") and copy.name.endswith("-auto.jsonl"))
+            self.assertEqual(copy.read_text(), transcript.read_text())
+
+
 if __name__ == "__main__":
     unittest.main()

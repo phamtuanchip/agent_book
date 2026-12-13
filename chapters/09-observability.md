@@ -62,6 +62,28 @@ Nội dung prompt và tham số công cụ **không** được xuất theo mặc
 dùng. Gửi dữ liệu tới bất kỳ OpenTelemetry collector nào; vì OTel là chuẩn mở, cùng đường ống đó nhận được dữ liệu từ
 agent của hãng khác (chương 17).
 
+## Thử ngay: một collector cục bộ trong 5 phút
+
+Thư mục [`code/otel`](../code/otel) có một OpenTelemetry Collector chạy bằng Docker Compose, chỉ nghe ở `127.0.0.1`,
+ghi sự kiện và metric của Claude Code ra file JSON từng dòng:
+
+```bash
+cd code/otel && docker compose up -d
+export CLAUDE_CODE_ENABLE_TELEMETRY=1 OTEL_LOGS_EXPORTER=otlp OTEL_METRICS_EXPORTER=otlp
+export OTEL_EXPORTER_OTLP_PROTOCOL=http/json OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318
+claude            # làm việc như thường; sự kiện chảy vào code/otel/data/
+```
+
+Cấu hình này đã được chạy thật khi viết sách (Collector contrib 0.167.0, Claude Code 2.1.346). Một phiên nhỏ với
+một subagent sinh ra các sự kiện `user_prompt`, `api_request`, `tool_decision`, `tool_result`,
+`assistant_response`, `subagent_completed`; mỗi `api_request` có `model`, token theo loại, `cost_usd`, và với subagent
+thì có `agent_id`. Lệnh `python3 -m watchtower tree` ([chương 16](16-practice-project-ai-orchestration.md), Lab 8)
+vẽ cây agent từ file đó. Muốn có biểu đồ, thêm một backend (Prometheus cho metric, một kho log cho sự kiện) vào
+`collector.yaml`; file JSON là đủ để học.
+
+Sự kiện thật mang `user.email`, id tài khoản, id tổ chức; bật tùy chọn chi tiết thì có cả prompt. Coi file telemetry
+như dữ liệu cá nhân: chỉ lưu cục bộ, không commit, có hạn xóa.
+
 ## Ghi lại gì cho mỗi lần chạy agent
 
 Một schema sự kiện tối thiểu dùng được cho cả một laptop lẫn một nền tảng:
@@ -116,5 +138,4 @@ bên trong subagent mang `parent_tool_use_id`; `ResultMessage` mang `total_cost_
 - **Chỉ biết chi phí từ hóa đơn cuối tháng**: hãy ghi chi phí cho mỗi job từ result message.
 
 ## Cần viết
-- Thiết lập OpenTelemetry collector cục bộ (docker compose) kèm dashboard dựng sẵn.
-- Ảnh chụp cây trực tiếp từ dự án thực hành (chương 16).
+- Thêm Prometheus và một dashboard dựng sẵn vào `code/otel`, kèm ảnh chụp.

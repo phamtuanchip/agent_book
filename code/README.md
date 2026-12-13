@@ -12,6 +12,7 @@ Every sample here runs, and every module has tests that run offline (no API key,
 | `garage/` | 18, 19 | A minimal, vendor-independent agent platform: catalogue, dispatcher, policy, ledger, runners |
 | `watchtower/` | 9, 10, 16 | Read-only dashboard: token usage from transcripts, Live Map of sessions and subagents from hook events, a local web page, SQLite history |
 | `admin/` | 7, 15 | A guarded admin service: JWT checked at the origin, e-mail allowlist, Origin + CSRF, kill switch, allowlisted actions, audit log |
+| `otel/` | 9, 16 | A local OpenTelemetry Collector (Docker Compose) writing Claude Code telemetry to JSON files; `data/` is git-ignored |
 | `tests/` | all | `python -m unittest discover -s code/tests` |
 
 ## The dashboard (Chapter 16)
@@ -22,6 +23,8 @@ python -m watchtower usage      # tokens per session and subagent, from ~/.claud
 python -m watchtower map        # sessions and subagents now, from the observe.py event log
 python -m watchtower serve      # http://127.0.0.1:8765, refreshes every 3 s, read-only
 python -m watchtower history    # copy the event log into SQLite (incremental) and list past sessions
+python -m watchtower alerts     # check alert rules once; run it from a timer (--webhook URL to POST)
+python -m watchtower tree otel/data/claude-code-logs.jsonl   # agent tree from OpenTelemetry (see otel/)
 ```
 
 ## Setup

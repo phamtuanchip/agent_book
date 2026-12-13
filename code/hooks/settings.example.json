@@ -41,6 +41,15 @@
     ],
     "PostToolUse": [
       {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/code/hooks/lint_after_edit.py"
+          }
+        ]
+      },
+      {
         "hooks": [
           {
             "type": "command",
@@ -95,6 +104,16 @@
           {
             "type": "command",
             "command": "python3 \"$CLAUDE_PROJECT_DIR\"/code/hooks/observe.py"
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/code/hooks/backup_before_compact.py"
           }
         ]
       }

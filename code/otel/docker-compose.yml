@@ -1,0 +1,13 @@
+# docker compose up -d   (from code/otel). Ports bind to 127.0.0.1 only: telemetry can contain file paths and
+# prompts if you turn on the detailed options, so never expose the collector to the network.
+services:
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:latest
+    command: ["--config=/etc/otelcol/collector.yaml"]
+    volumes:
+      - ./collector.yaml:/etc/otelcol/collector.yaml:ro
+      - ./data:/data
+    ports:
+      - "127.0.0.1:4317:4317"
+      - "127.0.0.1:4318:4318"
+    restart: unless-stopped

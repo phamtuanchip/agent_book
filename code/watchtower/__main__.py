@@ -4,6 +4,8 @@ usage   token usage per session and subagent, from Claude Code transcripts   (La
 map     the Live Map in the terminal, from the observer hook's log             (Lab 3)
 serve   the Live Map as a read-only web page on http://127.0.0.1:8765         (Labs 3-4)
 history copy the log into SQLite and list past sessions                        (Lab 4)
+alerts  check the rules once and notify new alerts (run it from a timer)         (Lab 5)
+tree    the agent tree from an OpenTelemetry Collector file export                (Lab 8)
 """
 
 from __future__ import annotations
@@ -14,6 +16,8 @@ import time
 from pathlib import Path
 
 from . import store
+from .alerts import Notifier, Rules, evaluate
+from .tree import from_file, render
 from .projector import live_map
 from .server import make_server
 from .transcripts import scan_all
@@ -21,6 +25,7 @@ from .transcripts import scan_all
 DEFAULT_LOG = Path(os.environ.get("AGENT_EVENTS_LOG", Path.home() / ".agent-events.jsonl"))
 DEFAULT_PROJECTS = Path.home() / ".claude" / "projects"
 DEFAULT_DB = Path.home() / ".agent-events.db"
+DEFAULT_ALERT_STATE = Path.home() / ".agent-alerts.json"
 
 
 def show_usage(root: Path) -> None:
@@ -60,6 +65,17 @@ def show_history(log: Path, db_path: Path, limit: int) -> None:
               f"tools {row['tool_calls']:4}  subagents {row['subagents']:2}  permission prompts {row['permission_prompts']}")
 
 
+def run_alerts(log: Path, root: Path, webhook: str | None, rules: Rules) -> None:
+    usage = {}
+    if root.is_dir():
+        for sessions in scan_all(root).values():
+            for s in sessions:
+                usage[s.session_id] = s.total.total_input
+    alerts = evaluate(live_map(log, stuck_after=rules.stuck_after), usage, time.time(), rules)
+    new = Notifier(DEFAULT_ALERT_STATE, webhook).notify(alerts)
+    print(f"{len(alerts)} active, {len(new)} new")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="watchtower")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -69,6 +85,12 @@ def main() -> None:
     hist.add_argument("--log", type=Path, default=DEFAULT_LOG)
     hist.add_argument("--db", type=Path, default=DEFAULT_DB)
     hist.add_argument("--limit", type=int, default=20)
+    sub.add_parser("tree").add_argument("otlp_json", type=Path)
+    al = sub.add_parser("alerts")
+    al.add_argument("--log", type=Path, default=DEFAULT_LOG)
+    al.add_argument("--projects", type=Path, default=DEFAULT_PROJECTS)
+    al.add_argument("--webhook", default=os.environ.get("WATCHTOWER_WEBHOOK"))
+    al.add_argument("--token-budget", type=int, default=Rules.token_budget)
     serve = sub.add_parser("serve")
     serve.add_argument("--log", type=Path, default=DEFAULT_LOG)
     serve.add_argument("--projects", type=Path, default=DEFAULT_PROJECTS)
@@ -78,6 +100,12 @@ def main() -> None:
         show_usage(args.projects)
     elif args.command == "map":
         show_map(args.log)
+    elif args.command == "tree":
+        for session, root in from_file(args.otlp_json).items():
+            print(f"session {session[:8]}")
+            print("\n".join(render(root, "  ")))
+    elif args.command == "alerts":
+        run_alerts(args.log, args.projects, args.webhook, Rules(token_budget=args.token_budget))
     elif args.command == "history":
         show_history(args.log, args.db, args.limit)
     else:

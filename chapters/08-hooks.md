@@ -85,6 +85,40 @@ if reason:
     sys.exit(2)
 ```
 
+## Ví dụ 3: đèn báo sau khi làm (PostToolUse chạy linter)
+
+Khi agent vừa sửa một file, hook [`code/hooks/lint_after_edit.py`](../code/hooks/lint_after_edit.py) chạy bộ kiểm tra
+(`ruff check` nếu có, nếu không thì trình biên dịch của Python) và **chỉ báo**, không chặn. Đăng ký với matcher
+`Edit|Write`. Tool đã chạy xong khi hook này được gọi, nên nó không thể ngăn việc sửa; nó chỉ thêm một ghi chú cạnh
+kết quả bằng trường `additionalContext`, để Claude thấy lỗi và tự sửa ở bước sau:
+
+```json
+{"hookSpecificOutput": {"hookEventName": "PostToolUse",
+  "additionalContext": "Checker found problems in bad.py:\n..."}}
+```
+
+Hai chi tiết đáng học. File không lỗi thì hook **không in gì**, nên không tốn token. Báo cáo bị cắt ở 2000 ký tự, vì
+mỗi ghi chú đi vào ngữ cảnh và được gửi lại ở mọi lượt sau ([chương 5](05-context-engineering.md)). Muốn chặn hẳn thì
+trả `"decision": "block"` kèm `reason`; nhưng với linter, báo là đủ và ít gây vòng lặp sửa đi sửa lại.
+
+> **Ví von.** Đèn "áp suất lốp" sáng sau khi xe đã lăn bánh: không dừng xe, nhưng tài xế thấy và xử lý.
+
+## Ví dụ 4: chụp ảnh trước khi dọn cabin (PreCompact)
+
+Trước khi Claude Code nén hội thoại (thay các lượt cũ bằng một bản tóm tắt), hook
+[`code/hooks/backup_before_compact.py`](../code/hooks/backup_before_compact.py) chép file bản ghi (`transcript_path`)
+sang `~/.agent-transcripts/<session>-<thời điểm>-<manual|auto>.jsonl`. Sự kiện `PreCompact` có matcher `manual`
+(lệnh `/compact`) và `auto` (tự nén khi gần đầy).
+
+Một cái bẫy chỉ có ở sự kiện này: khi hook `PreCompact` thoát 0, **stdout của nó được dùng làm chỉ dẫn cho bản tóm
+tắt**. Một dòng `print` để debug sẽ âm thầm đổi nội dung tóm tắt. Vì vậy hook này không in gì cả, và có test kiểm tra
+đúng điều đó. Thoát với mã 2 sẽ chặn việc nén; hook sao lưu không bao giờ làm vậy.
+
+Muốn đưa bản sao lên object storage, đừng tải lên ngay trong hook: hook phải nhanh và chạy cục bộ. Để một tiến trình
+khác (một timer gọi lệnh đồng bộ của CLI cloud) tải thư mục đó lên theo lịch.
+
+> **Ví von.** Chụp ảnh cabin trước khi dọn: dọn xong vẫn biết trước đó có gì.
+
 ## Đăng ký hook
 
 `.claude/settings.json` (dự án) — file đầy đủ ở
@@ -146,5 +180,4 @@ và "không ghi nội dung prompt vào log".
   `HookMatcher` của SDK).
 
 ## Cần viết
-- Một hook `PostToolUse` chạy linter sau `Edit` và chỉ báo lỗi.
-- Một hook `PreCompact` lưu bản ghi vào object storage.
+- Hook `Stop` kiểm tra test trước khi cho agent dừng (dùng `decision: block` có giới hạn số lần).

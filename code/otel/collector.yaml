@@ -1,0 +1,27 @@
+# Chapter 9 / Chapter 16 Lab 8: a local OpenTelemetry Collector for Claude Code.
+# Receives OTLP on localhost, writes log events (and metrics) as newline-delimited OTLP JSON files that
+# `python -m watchtower tree` reads, and prints a short summary of each batch.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+exporters:
+  file/logs:
+    path: /data/claude-code-logs.jsonl
+  file/metrics:
+    path: /data/claude-code-metrics.jsonl
+  debug:
+    verbosity: basic
+
+service:
+  pipelines:
+    logs:
+      receivers: [otlp]
+      exporters: [file/logs, debug]
+    metrics:
+      receivers: [otlp]
+      exporters: [file/metrics, debug]

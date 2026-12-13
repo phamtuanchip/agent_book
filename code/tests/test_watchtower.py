@@ -11,6 +11,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from watchtower import store  # noqa: E402
+from watchtower.alerts import Notifier, Rules, evaluate  # noqa: E402
+from watchtower.tree import MAIN, build, depth, records  # noqa: E402
 from watchtower.projector import live_map, project, read_events  # noqa: E402
 from watchtower.server import make_server  # noqa: E402
 from watchtower.transcripts import read_usage, scan_project  # noqa: E402
@@ -124,6 +126,59 @@ class StoreTest(unittest.TestCase):
             self.assertEqual((row["session_id"], row["prompts"], row["tool_calls"], row["subagents"],
                               row["permission_prompts"]), ("s1", 1, 1, 1, 1))
             self.assertEqual(project(store.events(db), now=8)["s1"].state, "waiting")   # same map as from the log
+
+
+class AlertsTest(unittest.TestCase):
+    def test_rules(self):
+        sessions = [{"session_id": "run1", "state": "running", "last_seen": 0},
+                    {"session_id": "wait1", "state": "waiting", "last_seen": 0},
+                    {"session_id": "idle1", "state": "idle", "last_seen": 0}]
+        rules = Rules(stuck_after=600, waiting_after=900, token_budget=100)
+        self.assertEqual(evaluate(sessions, {}, now=500, rules=rules), [])
+        alerts = evaluate(sessions, {"idle1": 101, "run1": 50}, now=1000, rules=rules)
+        self.assertEqual([a.id for a in alerts], ["stuck-run1", "waiting-wait1", "budget-idle1"])
+
+    def test_notifier_sends_once_and_again_after_clearing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            notifier, sent = Notifier(Path(tmp) / "state.json"), []
+            alerts = evaluate([{"session_id": "run1", "state": "running", "last_seen": 0}], {}, now=10_000)
+            self.assertEqual(len(notifier.notify(alerts, sent.append)), 1)
+            self.assertEqual(notifier.notify(alerts, sent.append), [])          # still active: quiet
+            notifier.notify([], sent.append)                                     # cleared
+            notifier.notify(alerts, sent.append)                                 # fires again
+            self.assertEqual(len(sent), 2)
+
+
+def otlp_line(*recs):
+    """One OTLP JSON export request, as the Collector's file exporter writes it."""
+    def attrs(d):
+        return [{"key": k, "value": {"stringValue": v}} for k, v in d.items()]
+    return json.dumps({"resourceLogs": [{"resource": {"attributes": attrs({"service.name": "claude-code"})},
+                                         "scopeLogs": [{"logRecords": [{"attributes": attrs(r)} for r in recs]}]}]})
+
+
+class TreeTest(unittest.TestCase):
+    def test_three_levels_even_out_of_order(self):
+        lines = [
+            otlp_line({"session.id": "s1", "event.name": "user_prompt"}),
+            # the grandchild's event arrives before its parent's
+            otlp_line({"session.id": "s1", "agent_id": "c1", "parent_agent_id": "b1", "agent.name": "test-runner"}),
+            otlp_line({"session.id": "s1", "agent_id": "a1", "agent.name": "planner"},
+                      {"session.id": "s1", "agent_id": "b1", "parent_agent_id": "a1", "agent.name": "coder"}),
+            "not json",
+        ]
+        recs = records(lines)
+        self.assertEqual(len(recs), 4)
+        self.assertEqual(recs[0]["service.name"], "claude-code")         # resource attributes are kept
+        root = build(recs)["s1"]
+        self.assertEqual(root.agent_id, MAIN)
+        self.assertEqual(depth(root), 4)                                 # main -> a1 -> b1 -> c1
+        self.assertEqual(root.children["a1"].children["b1"].children["c1"].agent_type, "test-runner")
+        self.assertEqual(list(root.children), ["a1"])
+
+    def test_missing_parent_hangs_under_main(self):
+        root = build([{"session.id": "s1", "agent_id": "x", "parent_agent_id": "ghost"}])["s1"]
+        self.assertEqual(root.children["ghost"].children["x"].agent_id, "x")
 
 
 class ServerTest(unittest.TestCase):

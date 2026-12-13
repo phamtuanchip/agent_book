@@ -1,6 +1,6 @@
 # 16. Dự án thực hành: ai-orchestration, dashboard agent tự làm
 
-**Trạng thái:** Nháp (Lab 1-4 có code và test; Lab 5-11 là đề bài) · **Mục tiêu:** hiểu agent Claude thật sự hoạt
+**Trạng thái:** Nháp (Lab 1-5 và 8 có code và test; các lab còn lại là đề bài) · **Mục tiêu:** hiểu agent Claude thật sự hoạt
 động thế nào bằng cách tự xây táp-lô theo dõi chúng.
 
 > **Trong chiếc xe.** Cách nhanh nhất để hiểu một chiếc xe là tự làm bảng đồng hồ cho nó: bạn phải học mỗi cảm biến
@@ -24,10 +24,10 @@ Mỗi bài lab ứng với một chương của sách.
 | 2 | Đọc bản ghi session → token theo session và theo subagent | Vòng lặp agent và chi phí (1, 10) | `watchtower/transcripts.py` |
 | 3 | Bộ chiếu → **Live Map**: trạng thái từng session và subagent, trên terminal và trang web | Loại agent, vòng đời subagent (3, 4) | `watchtower/projector.py`, `server.py` |
 | 4 | Lịch sử trong SQLite, nạp tăng dần, có test | Lưu bền, độ tin cậy (11, 12) | `watchtower/store.py` |
-| 5 | Cảnh báo: session kẹt, chờ quá lâu, tốn quá ngân sách | Cái gì đáng cảnh báo (9, 10) | Đề bài |
+| 5 | Cảnh báo: session kẹt, chờ quá lâu, tốn quá ngân sách | Cái gì đáng cảnh báo (9, 10) | `watchtower/alerts.py` |
 | 6 | Đưa lên mạng sau một identity proxy, dưới dạng PWA cho điện thoại | Guardrail ở lớp môi trường (7) | Đề bài |
 | 7 | So sánh với màn hình chính thức: Agent view, `/usage`, Remote Control, OpenTelemetry | Hãng đã cho sẵn gì (9, 13) | Đề bài |
-| 8 | Cây agent lồng nhau cha → con → cháu từ OpenTelemetry | Cây nhiều agent (4, 9) | Đề bài |
+| 8 | Cây agent lồng nhau cha → con → cháu từ OpenTelemetry | Cây nhiều agent (4, 9) | `watchtower/tree.py`, `code/otel/` |
 | 9 | Tab Admin: hành động có quyền, có kiểm toán | Thiết kế bảo mật cho công cụ quyền lực (7, 15) | Đề bài |
 | 10 | Plugin giao diện: thêm/bớt tab trong iframe sandbox | Mở rộng và cô lập (6, 7) | Đề bài |
 | 11 | Bộ chạy agent: khởi động, đặt ngân sách, dừng agent từ dashboard | Harness và bộ điều phối (2, 4, 10, 19) | Dùng `code/garage` |
@@ -200,13 +200,70 @@ máy chủ từ chối `POST`. Tất cả chạy offline với dữ liệu tổn
 1. Thêm lệnh `python3 -m watchtower tools` liệt kê tool được gọi nhiều nhất theo tuần.
 2. Giới hạn kích thước: xóa sự kiện cũ hơn 90 ngày. Viết test chứng minh Live Map hiện tại không đổi sau khi xóa.
 
-## Lab 5-11: đề bài
+## Lab 5. Đèn cảnh báo
 
-Các lab sau là đề bài có định hướng; mỗi lab kết thúc bằng test như Lab 1-4.
+**Ý tưởng.** Táp-lô có hàng chục kim; đèn đỏ chỉ có vài cái. [`watchtower/alerts.py`](../code/watchtower/alerts.py)
+có ba luật, mỗi luật dẫn tới một hành động rõ ràng ([chương 9](09-observability.md)):
 
-**Lab 5. Cảnh báo.** Từ Live Map và lịch sử, phát cảnh báo khi: một session `STUCK?`, một session `waiting` quá 15 phút,
-hoặc token của một session vượt ngưỡng. Gửi qua thông báo máy tính hoặc webhook. Quy tắc: mỗi cảnh báo phải dẫn tới
-một hành động; cảnh báo không ai xử lý thì xóa đi ([chương 9](09-observability.md)).
+| Luật | Khi nào | Bạn làm gì |
+|---|---|---|
+| `stuck` | Session `running` mà quá 10 phút không có sự kiện | Mở xem, có thể dừng |
+| `waiting_long` | Session chờ bạn quá 15 phút | Trả lời nó, hoặc đổi quyền để nó khỏi phải hỏi |
+| `over_budget` | Token đọc vào của một session vượt ngưỡng (mặc định 20 triệu) | Xem nó đang làm gì; có thể đang lặp |
+
+Mỗi cảnh báo có **id cố định** (`stuck-<session>`), nên bộ gửi (`Notifier`) chỉ gửi **một lần** và im lặng cho tới khi
+cảnh báo hết; hết rồi tái phát thì gửi lại. Id này cũng là thứ duy nhất một link tới trang admin được mang
+([chương 15](15-case-study-admin-console.md)). Chạy một lần mỗi phút bằng timer hoặc cron:
+
+```bash
+python3 -m watchtower alerts                          # in ra terminal
+python3 -m watchtower alerts --webhook https://...    # hoặc POST JSON tới một webhook
+```
+
+```text
+ALERT waiting_long: 7f3a9c21 waiting for you for 543 min
+1 active, 1 new
+```
+
+**Bài tập.** Thêm luật "subagent chạy quá lâu" và một kênh thông báo trên máy tính. Viết test trước.
+
+## Lab 8. Cây agent từ OpenTelemetry
+
+**Ý tưởng.** Hook không cho biết subagent nào sinh ra subagent nào. Sự kiện OpenTelemetry của Claude Code thì có: sự
+kiện của một subagent mang `agent_id`, và `parent_agent_id` là agent đã sinh ra nó (vắng mặt khi cha là session chính;
+cần Claude Code v2.1.310 trở lên); `session.id` nhóm chúng theo session [3].
+
+**Dựng bộ thu (*collector*) cục bộ.** Thư mục [`code/otel`](../code/otel) có `docker-compose.yml` và `collector.yaml`:
+OpenTelemetry Collector (bản contrib) nhận OTLP ở `127.0.0.1:4317/4318` và ghi sự kiện ra file JSON từng dòng.
+
+```bash
+cd code/otel && docker compose up -d
+export CLAUDE_CODE_ENABLE_TELEMETRY=1 OTEL_LOGS_EXPORTER=otlp OTEL_METRICS_EXPORTER=otlp
+export OTEL_EXPORTER_OTLP_PROTOCOL=http/json OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318
+claude -p --model haiku "Use the Agent tool to start one Explore subagent that lists the files in the current folder, then reply with the count only."
+cd .. && python3 -m watchtower tree otel/data/claude-code-logs.jsonl
+```
+
+Kết quả thật khi viết chương này (Claude Code 2.1.346, model Haiku 5.5):
+
+```text
+session 1a2b3c4d
+  (main)  (16 events)
+      a5f0c2e9b17d3e48a Explore  (6 events)
+```
+
+Cùng lần chạy đó, 5 sự kiện `api_request` (3 của session chính, 2 của subagent) có tổng `cost_usd` là **$0,0054**;
+phần lớn token đầu vào là đọc cache. Đây là cách đo chi phí theo agent mà không cần đọc bản ghi
+([chương 10](10-cost-control.md)).
+
+**Cảnh báo quyền riêng tư.** Sự kiện thật chứa `user.email`, `user.account_uuid`, `organization.id` và, nếu bật các
+tùy chọn chi tiết, cả nội dung prompt. Giữ collector ở `127.0.0.1`, không commit thư mục `data/` (file `.gitignore`
+đã chặn sẵn), và đặt thời hạn xóa.
+
+Test của lab ([`TreeTest`](../code/tests/test_watchtower.py)) dựng cây sâu 3 tầng (chính → planner → coder →
+test-runner) với sự kiện đến **lộn thứ tự**, và cây có cha chưa từng phát sự kiện.
+
+## Lab 6, 7, 9, 10, 11: đề bài
 
 **Lab 6. Đưa lên mạng an toàn.** Đặt `serve` sau một identity proxy (ví dụ một proxy xác thực của nhà cung cấp cloud,
 hoặc mạng riêng ảo kiểu mesh). Máy chủ chỉ nghe `127.0.0.1`; proxy lo xác thực và chuyển tiếp. Thêm file manifest để
@@ -216,13 +273,8 @@ cài như PWA trên điện thoại. Không bao giờ mở cổng thẳng ra Int
 status line [5], Remote Control [6], OpenTelemetry [3], subagent và agent view [7]. Ghi lại: cái gì hãng đã có, cái gì
 chỉ bạn cần (ví dụ gộp nhiều máy, nhiều công cụ). Đó là câu hỏi "tự làm hay dùng sẵn" của [chương 18](18-agent-platform-architecture.md).
 
-**Lab 8. Cây agent.** Hook không mang id của agent cha. Bật OpenTelemetry của Claude Code [3], đọc các trường liên kết
-cha con trong sự kiện của nó (kiểm tra tên trường trong tài liệu trước khi dùng), và vẽ cây cha → con → cháu. Test với
-cây sâu 3 tầng.
-
-**Lab 9. Tab Admin.** Thêm hành động có quyền (ví dụ mở log, khởi động lại một dịch vụ) vào **một tiến trình riêng**,
-có xác thực riêng, danh sách lệnh cho phép, nút dừng khẩn và nhật ký kiểm toán. Dashboard đọc vẫn giữ chỉ đọc.
-[Chương 15](15-case-study-admin-console.md) kể một tình huống như vậy.
+**Lab 9. Tab Admin.** Đã có lời giải mẫu: [`code/admin`](../code/admin) và [chương 15](15-case-study-admin-console.md).
+Bài tập: nối cảnh báo của Lab 5 vào `/alert/<id>` của admin, và thêm một hành động mới cùng test của nó.
 
 **Lab 10. Plugin giao diện.** Cho phép thêm tab từ một thư mục plugin; mỗi tab chạy trong `iframe` có thuộc tính
 `sandbox` và chỉ nhận dữ liệu qua `postMessage`. Học cách cô lập mã của người khác ([chương 6](06-tools-and-integrations.md)).
@@ -264,6 +316,5 @@ Mở ngày 2026-12-13.
 - [7] Subagent: https://code.claude.com/docs/en/sub-agents · chạy nhiều agent song song: https://code.claude.com/docs/en/agents
 
 ## Cần viết
-- Code và test cho Lab 5 (cảnh báo) và Lab 8 (cây agent từ OpenTelemetry).
 - Số đo một tuần dùng thật (ẩn danh): số session, tỉ lệ chờ quyền, tỉ lệ cache hit.
 - Bản tiếng Anh của chương này trong `en/`.
