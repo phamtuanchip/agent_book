@@ -100,3 +100,20 @@ class CostReportTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HeartbeatTest(unittest.TestCase):
+    def test_missing_stale_stuck_and_ok(self):
+        from nightly.heartbeat import check
+        with tempfile.TemporaryDirectory() as tmp:
+            db = str(Path(tmp) / "n.sqlite3")
+            self.assertIn("no nightly run", check(db, 26))
+            ledger = Ledger(db)
+            job = ledger.create_job("nightly", "fixer", "fix")
+            ledger.set_status(job.id, "needs_approval")
+            now = time.time()
+            self.assertIsNone(check(db, 26, now=now + 3600))
+            self.assertIn("27 h ago", check(db, 26, now=now + 27 * 3600))
+            stuck = ledger.create_job("nightly", "fixer", "fix again")
+            ledger.set_status(stuck.id, "running")
+            self.assertIn("still running", check(db, 26, now=time.time() + 3 * 3600))

@@ -142,8 +142,12 @@ khóa chồng chéo được kiểm bằng test offline (`tests/test_nightly.py`
 
 Những gì ví dụ này **chưa** làm, và bạn nên thêm trước khi tin nó:
 
-- **Báo cả khi không chạy.** Cron hỏng thì không có tin nhắn nào, và im lặng trông giống "mọi thứ ổn". Cho một job khác
-  (hoặc `watchtower alerts`, chương 16) kiểm "lần chạy gần nhất có quá 26 giờ không".
+- **Báo cả khi không chạy.** Cron hỏng thì không có tin nhắn nào, và im lặng trông giống "mọi thứ ổn".
+  [`nightly/heartbeat.py`](https://github.com/phamtuanchip/agent_book/tree/main/code/nightly/heartbeat.py) đọc sổ và báo
+  khi lần chạy gần nhất cũ hơn 26 giờ, khi không có lần chạy nào, hoặc khi một lần chạy kẹt ở `running` quá 2 giờ; mã
+  thoát 1 để chính scheduler cũng thấy lỗi. Hãy chạy nó từ **một scheduler khác** với job hằng đêm (dòng cron khác, máy
+  khác, hoặc lịch CI), để một scheduler hỏng không làm im lặng cả hai. Ví von: đèn báo "chưa bảo dưỡng" trên táp-lô sáng
+  lên vì *không có* sự kiện, không phải vì có.
 - **Giới hạn số PR mở.** Nếu không ai duyệt, mỗi đêm thêm một PR nháp; hãy bỏ qua khi PR của đêm trước chưa đóng.
 - **PR nháp không phải lúc nào cũng có:** GitHub chỉ cho tạo PR nháp ở repo công khai với gói Free, hoặc cả repo riêng
   với gói Team/Enterprise Cloud ([tài liệu](https://docs.github.com/en/rest/pulls/pulls)). Nếu không được, mở PR thường
@@ -167,5 +171,4 @@ Không muốn host gì cả?                      → Managed Agents (kiểm tra
 - **Những lần duyệt không ai thấy**: agent chờ đầu vào lúc 3 giờ sáng là agent bị treo (chương 11).
 
 ## Cần viết
-- Kiểm "job hằng đêm đã không chạy" (heartbeat) bằng code, có test.
 - Chạy job hằng đêm thật với PR nháp trên một repo GitHub thử nghiệm.
