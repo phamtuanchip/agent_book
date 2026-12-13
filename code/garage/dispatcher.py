@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 from pathlib import Path
 from typing import Protocol
 
 from .catalog import Catalog
-from .contracts import Job, Runner
+from .contracts import AgentSpec, Job, Runner, TenantPolicy
 from .ledger import Ledger
+
+
+class PolicyRefused(PermissionError):
+    pass
 
 
 class BudgetExceeded(RuntimeError):
@@ -25,7 +30,8 @@ class Workspace(Protocol):
 class Dispatcher:
     def __init__(self, ledger: Ledger, catalog: Catalog, runner: Runner, workroot: str | Path,
                  max_concurrency: int = 4, tenant_budget_usd: float = 10.0,
-                 job_timeout_s: float = 1800, workspace: Workspace | None = None):
+                 job_timeout_s: float = 1800, workspace: Workspace | None = None,
+                 policies: dict[str, TenantPolicy] | None = None):
         self.ledger = ledger
         self.catalog = catalog
         self.runner = runner
@@ -34,22 +40,40 @@ class Dispatcher:
         self.tenant_budget_usd = tenant_budget_usd
         self.job_timeout_s = job_timeout_s
         self.workspace = workspace
+        self.policies = policies or {}
+
+    def effective_spec(self, tenant: str, agent: str) -> AgentSpec:
+        """Exercise 10: the agent spec narrowed by the tenant's policy. Narrow only: a policy never adds a tool."""
+        spec = self.catalog.get(agent)
+        policy = self.policies.get(tenant)
+        if policy is None:
+            return spec
+        if policy.allowed_agents is not None and agent not in policy.allowed_agents:
+            raise PolicyRefused(f"tenant {tenant!r} may not use agent {agent!r}")
+        budget = spec.max_budget_usd if policy.max_budget_usd is None else min(spec.max_budget_usd,
+                                                                               policy.max_budget_usd)
+        return replace(spec, tools=tuple(t for t in spec.tools if t not in policy.denied_tools),
+                       max_budget_usd=budget)
 
     def submit(self, tenant: str, agent: str, prompt: str) -> Job:
-        spec = self.catalog.get(agent)  # unknown agent -> CatalogError
+        spec = self.effective_spec(tenant, agent)  # unknown agent -> CatalogError; refused -> PolicyRefused
         # Refuse a trip if the worst case would exceed the tenant's budget: money already spent, plus the caps of
         # jobs still queued or running (reserved), plus this job's cap. Without the reservation, ten jobs submitted
         # at once would each see the same "spent so far" and all pass.
-        reserved = sum(self.catalog.get(a).max_budget_usd for _, t, a, status in self.ledger.jobs()
+        reserved = sum(self.effective_spec(t, a).max_budget_usd for _, t, a, status in self.ledger.jobs()
                        if t == tenant and status in ("queued", "running"))
         if self.ledger.spent(tenant) + reserved + spec.max_budget_usd > self.tenant_budget_usd:
             raise BudgetExceeded(f"tenant {tenant!r} has no budget left for {agent!r}")
         job = self.ledger.create_job(tenant, agent, prompt)
         self.ledger.add_event(job.id, "job.queued", {"agent": agent})
+        removed = sorted(set(self.catalog.get(agent).tools) - set(spec.tools))
+        if removed:
+            self.ledger.add_event(job.id, "policy.applied", {"removed_tools": removed,
+                                                             "max_budget_usd": spec.max_budget_usd})
         return job
 
     async def run_job(self, job: Job) -> None:
-        spec = self.catalog.get(job.agent)
+        spec = self.effective_spec(job.tenant, job.agent)
         workdir = self.workroot / job.tenant / job.id
         workdir.mkdir(parents=True, exist_ok=True)
 

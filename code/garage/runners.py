@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from .contracts import AgentSpec, Emit, RunResult
-from .policy import make_pre_tool_use_hook
+from .policy import make_pre_tool_use_hook, make_subagent_hooks
 
 
 class ClaudeSDKRunner:
@@ -19,6 +19,7 @@ class ClaudeSDKRunner:
         # Imported here so the rest of the platform works without the SDK installed.
         from claude_agent_sdk import ClaudeAgentOptions, HookMatcher
 
+        sub_start, sub_stop = make_subagent_hooks(emit)
         return ClaudeAgentOptions(
             system_prompt=spec.prompt,
             model=spec.model,
@@ -31,7 +32,11 @@ class ClaudeSDKRunner:
             max_turns=spec.max_turns,
             max_budget_usd=spec.max_budget_usd,
             effort=spec.effort,
-            hooks={"PreToolUse": [HookMatcher(hooks=[make_pre_tool_use_hook(emit)])]},
+            hooks={
+                "PreToolUse": [HookMatcher(hooks=[make_pre_tool_use_hook(emit)])],
+                "SubagentStart": [HookMatcher(hooks=[sub_start])],  # exercise 7: the live agent tree
+                "SubagentStop": [HookMatcher(hooks=[sub_stop])],
+            },
         )
 
     async def run(self, spec: AgentSpec, prompt: str, workdir: str, emit: Emit) -> RunResult:

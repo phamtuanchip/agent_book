@@ -27,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from admin.guard import Denied, verify_hs256  # noqa: E402
 
 from .catalog import CatalogError  # noqa: E402
-from .dispatcher import BudgetExceeded, Dispatcher  # noqa: E402
+from .dispatcher import BudgetExceeded, Dispatcher, PolicyRefused  # noqa: E402
 from .ledger import Ledger  # noqa: E402
 
 JOB_PATH = re.compile(r"^/jobs/([0-9a-f]{12})(/events|/approve)?$")
@@ -118,6 +118,8 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(400, {"error": str(e)})
         except BudgetExceeded as e:
             self.reply(402, {"error": str(e)})
+        except PolicyRefused as e:  # exercise 10: the tenant's contract does not include this agent
+            self.reply(403, {"error": str(e)})
         except (ValueError, json.JSONDecodeError):
             self.reply(400, {"error": "bad request"})
 

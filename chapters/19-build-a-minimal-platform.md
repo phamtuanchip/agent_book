@@ -172,10 +172,11 @@ Mỗi bài tập thêm một phòng của chương 18. Hãy viết test trước
 | 9 | **Khoang thứ hai**: một `ManagedAgentsRunner` hoặc runner của hãng khác; chọn theo đặc tả bằng trường `runner` | 2, 17, 18 |
 | 10 | **Chính sách theo tenant**: nạp luật theo tenant (ví dụ "không có Bash") | 7, 14 |
 
-### Lời giải bài tập 1, 2, 3, 5, 6 và 9
+### Lời giải bài tập 1, 2, 3, 5, 6, 7, 8, 9 và 10
 
-Sáu bài tập đã có lời giải trong code, kèm test
-([`code/tests/test_garage_exercises.py`](../code/tests/test_garage_exercises.py)):
+Chín bài tập đã có lời giải trong code, kèm test
+([`code/tests/test_garage_exercises.py`](../code/tests/test_garage_exercises.py),
+[`code/tests/test_garage_more.py`](../code/tests/test_garage_more.py)):
 
 | # | Lời giải | Điểm đáng học |
 |---|---|---|
@@ -184,7 +185,22 @@ Sáu bài tập đã có lời giải trong code, kèm test
 | 3 | [`garage/gateway.py`](../code/garage/gateway.py): `POST /jobs`, `GET /jobs/{id}`, `GET /jobs/{id}/events`; tenant lấy từ JWT do identity proxy ký, gateway tự kiểm tra | Job của tenant khác trả 404, không phải 403, để không dò được id |
 | 5 | [`garage/session_store.py`](../code/garage/session_store.py): `SessionStore` trên SQLite | Qua bộ test tương thích của chính Agent SDK ([chương 11](11-reliability.md)) |
 | 6 | `POST /jobs/{id}/approve`: cần vai trò `approver` và **không phải người đã gửi job**; merge nhánh vào `main` | Nguyên tắc bốn mắt ([chương 14](14-human-in-the-loop-and-governance.md)) |
+| 7 | [`garage/policy.py`](../code/garage/policy.py) `make_subagent_hooks`: hook `SubagentStart`/`SubagentStop` của SDK ghi `subagent.started`/`subagent.stopped` vào sổ; `agent_tree` dựng lại cây | Chỉ ghi id và loại agent, **không** ghi tin nhắn cuối của subagent (có thể chứa dữ liệu khách); subagent có "started" mà không có "stopped" là thứ đáng cảnh báo |
+| 8 | [`garage/eval_lane.py`](../code/garage/eval_lane.py) và `python -m garage eval --threshold 0.8`: mỗi agent có `evals/<agent>.jsonl` được chạy trên bản sao mới của thư mục mẫu `evals/<agent>/`, chấm bằng `mini_eval` (chương 12); mã thoát 1 nếu dưới ngưỡng | Chạy qua **đúng runner của production**, nên lỗi ở cấu hình runner (công cụ, quyền) cũng bị bắt, không chỉ lỗi prompt |
 | 9 | [`garage/managed_runner.py`](../code/garage/managed_runner.py): `ManagedAgentsRunner` (beta), chép từ quickstart | Hai khoang khác nhau ở đâu ([chương 18](18-agent-platform-architecture.md)) |
+| 10 | `TenantPolicy` trong [`garage/contracts.py`](../code/garage/contracts.py) và `Dispatcher.effective_spec`: bỏ công cụ bị cấm, giới hạn agent được dùng, hạ trần chi phí mỗi job; gateway trả 403 khi agent không có trong hợp đồng | Chính sách **chỉ thu hẹp, không bao giờ nới**; trần thấp hơn cũng được dùng khi giữ chỗ ngân sách; sổ ghi `policy.applied` để kiểm toán biết vì sao agent thiếu công cụ |
+
+Bài 7 và bài 8 đã chạy thật qua Agent SDK (2026-12-13):
+
+```console
+$ python -m garage eval            # agent reader, 3 case, model và công cụ đúng như trong danh mục
+reader     pass 100%  $0.0158/case  median 2.679s
+```
+
+Với bài 7, một agent thử có công cụ `Read` và `Agent` được yêu cầu giao việc đọc `README.md` cho một subagent. Sổ ghi
+đúng hai sự kiện, và `agent_tree` trả về `[("Explore", True)]`: harness đã chọn subagent dựng sẵn `Explore`, và nó đã
+kết thúc. Hook không cho biết agent cha của một subagent, nên với cây nhiều tầng, hãy dùng cây từ OpenTelemetry
+(`parent_agent_id`, chương 16).
 
 Khi làm bài 3, một lỗi thiết kế lộ ra: kiểm tra ngân sách chỉ cộng **tiền đã tiêu**. Mười job gửi cùng lúc đều thấy
 "đã tiêu 0 đồng" và đều qua. Bản sửa **giữ chỗ** ngân sách: cộng thêm hạn mức của mọi job còn `queued` hoặc `running`
@@ -250,5 +266,5 @@ thấy được khi chạy thật, và là lý do mỗi bài học của sách k
   một kế hoạch rút lui.
 
 ## Cần viết
-- Lời giải bài tập 4, 7, 8, 10, mỗi bài có test.
+- Lời giải bài tập 4 (container mỗi job, proxy mạng ra giữ khóa bí mật), có test.
 - Một bài test tải: một máy chủ chịu được bao nhiêu session SDK đồng thời, có đo đạc.

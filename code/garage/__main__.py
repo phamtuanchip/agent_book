@@ -20,7 +20,7 @@ HERE = Path(__file__).parent
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="garage")
-    parser.add_argument("command", choices=["agents", "run", "report"])
+    parser.add_argument("command", choices=["agents", "run", "report", "eval"])
     parser.add_argument("prompt", nargs="?", default="")
     parser.add_argument("--tenant", default="demo")
     parser.add_argument("--agent", default="reader")
@@ -28,6 +28,7 @@ def main() -> None:
     parser.add_argument("--workroot", default="garage-work")
     parser.add_argument("--fake", action="store_true", help="use a scripted runner, no model calls")
     parser.add_argument("--repo", help="git URL or path: clone it into the job folder, push changes to a branch")
+    parser.add_argument("--threshold", type=float, default=0.8, help="eval: minimum pass rate per agent")
     parser.add_argument("--timeout", type=float, default=1800, help="wall-clock limit per job, seconds")
     args = parser.parse_args()
 
@@ -35,6 +36,21 @@ def main() -> None:
     if args.command == "agents":
         for name in catalog.names():
             print(f"{name:12} {catalog.get(name).description}")
+        return
+
+    if args.command == "eval":  # exercise 8: the eval lane, for CI
+        from .eval_lane import gate, run_lane
+        runner = ScriptedRunner(answer="fake") if args.fake else ClaudeSDKRunner()
+        report = run_lane(catalog, runner)
+        for name, result in report.items():
+            print(f"{name:10} pass {result['pass_rate']:.0%}  ${result['cost_per_case_usd']:.4f}/case  "
+                  f"median {result['median_seconds']}s")
+            for row in result["rows"]:
+                if not row["ok"]:
+                    print(f"  FAIL {row['case']}: {row['answer'][:160]!r}")
+        failing = gate(report, args.threshold)
+        if failing:
+            raise SystemExit(f"below {args.threshold:.0%}: {', '.join(failing)}")
         return
 
     ledger = Ledger(args.db)

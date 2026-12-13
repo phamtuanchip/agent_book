@@ -47,3 +47,33 @@ def make_pre_tool_use_hook(emit: Emit):
         return {}
 
     return pre_tool_use
+
+
+def make_subagent_hooks(emit: Emit):
+    """Exercise 7: SubagentStart / SubagentStop callbacks that put the agent tree into the job's event log.
+
+    Only ids and types are recorded, never the subagent's transcript or last message (it may hold tenant data)."""
+
+    async def start(input_data: dict[str, Any], tool_use_id, context) -> dict[str, Any]:
+        emit("subagent.started", {"agent_id": input_data.get("agent_id"), "type": input_data.get("agent_type")})
+        return {}
+
+    async def stop(input_data: dict[str, Any], tool_use_id, context) -> dict[str, Any]:
+        emit("subagent.stopped", {"agent_id": input_data.get("agent_id"), "type": input_data.get("agent_type")})
+        return {}
+
+    return start, stop
+
+
+def agent_tree(events: list[tuple[str, dict]]) -> list[dict]:
+    """Rebuild the tree from a job's events: one row per subagent, with whether it finished.
+
+    Hook inputs carry no parent id, so with nested subagents this shows them flat under the main agent; the
+    OpenTelemetry tree of chapter 16 (parent_agent_id) is the deeper view."""
+    rows: dict[str, dict] = {}
+    for kind, data in events:
+        if kind == "subagent.started":
+            rows[data["agent_id"]] = {"agent_id": data["agent_id"], "type": data.get("type"), "finished": False}
+        elif kind == "subagent.stopped":
+            rows.setdefault(data["agent_id"], {"agent_id": data["agent_id"], "type": data.get("type")})["finished"] = True
+    return list(rows.values())

@@ -24,6 +24,15 @@ class AgentSpec:
     effort: str = "medium"
 
 
+@dataclass(frozen=True)
+class TenantPolicy:
+    """Exercise 10: rules one tenant's contract adds on top of the agent spec. They only ever narrow."""
+
+    denied_tools: frozenset[str] = frozenset()   # e.g. {"Bash"}: this customer allows no shell
+    allowed_agents: frozenset[str] | None = None  # None = every agent in the catalogue
+    max_budget_usd: float | None = None          # cap per job, below the agent's own cap
+
+
 @dataclass
 class Job:
     """One booked trip."""
