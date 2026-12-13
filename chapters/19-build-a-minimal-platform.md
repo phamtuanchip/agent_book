@@ -240,6 +240,40 @@ Bản sửa: `prepare()` ghi một danh sách loại trừ cố định vào `.g
 `node_modules/`, `.env`, `*.pem`, `*.key`…), có test kiểm tra nhánh chỉ chứa file thật sự được sửa. Đây là loại lỗi chỉ
 thấy được khi chạy thật, và là lý do mỗi bài học của sách kết thúc bằng một lần chạy thật.
 
+### Đo tải: một máy chạy được bao nhiêu session SDK cùng lúc
+
+Mỗi session của Agent SDK là **một tiến trình Claude Code riêng**. Ví von: mỗi chuyến xe cần một khoang xưởng có người
+trực; khoang thì tốn chỗ (RAM), người trực thì tốn sức (CPU), còn xăng (token) do hãng tính riêng.
+[`code/examples/load_test.py`](../code/examples/load_test.py) khởi động N session cùng lúc, mỗi session đọc một file nhỏ
+và trả lời một con số, rồi đo thời gian, số session đúng, chi phí và bộ nhớ đỉnh của các tiến trình Claude Code (trừ
+những tiến trình đã chạy sẵn trên máy).
+
+Máy đo: container 4 CPU, 16 GB RAM; model `haiku`; ngày 2026-12-13:
+
+| N đồng thời | Đúng | Thời gian (cả đợt) | Chi phí | RAM đỉnh | RAM mỗi session |
+|---|---|---|---|---|---|
+| 1 | 1/1 | 2,5 s | $0,0006 | 148 MB | 148 MB |
+| 4 | 4/4 | 2,3 s | $0,0014 | 595 MB | 149 MB |
+| 8 | 8/8 | 2,5 s | $0,0028 | 1.193 MB | 149 MB |
+| 16 | 16/16 | 3,0 s | $0,0056 | 2.323 MB | 145 MB |
+| 32 | 32/32 | 4,2 s | $0,0112 | 4.619 MB | 144 MB |
+| 48 | 48/48 | 7,3 s | $0,0159 | 6.774 MB | 141 MB |
+
+Đọc bảng:
+
+- **RAM là giới hạn dễ thấy nhất**: khoảng **145 MB mỗi session**, gần như không đổi. Máy 16 GB, chừa chỗ cho hệ điều
+  hành và nền tảng, chứa được vào khoảng 80-90 session nhẹ; đặt `max_concurrency` thấp hơn thế nhiều.
+- **CPU lộ ra sau**: tới 32 session, thời gian gần như không tăng (việc chủ yếu là chờ API). Ở 48, thời gian gấp ba lần
+  một session: khởi động 48 tiến trình trên 4 CPU là việc nặng.
+- Việc ở đây cực nhẹ (một lần đọc file, hai lượt). Session thật chạy lâu hơn, đọc nhiều hơn, chạy lệnh và có thể sinh
+  subagent (mỗi subagent cũng tốn ngữ cảnh, nhưng chạy trong cùng tiến trình). Hãy đo lại với việc thật của bạn.
+- Thứ chưa đo ở đây và thường chạm trước RAM ở quy mô lớn: **rate limit của API** (token mỗi phút của tổ chức). Bộ điều
+  phối nên giới hạn cả số session lẫn tốc độ.
+
+Từ bảng này ra một quy tắc định cỡ đơn giản: `max_concurrency ≈ (RAM dành cho worker) / (RAM đỉnh mỗi session × 2)`, hệ
+số 2 cho session nặng hơn bài đo. Với 8 GB dành cho worker: khoảng 28 session mỗi máy, rồi thêm máy khi hàng đợi dài ra
+(chương 18).
+
 ## Bước 8: từ garage lên production
 
 ```text
@@ -267,4 +301,4 @@ thấy được khi chạy thật, và là lý do mỗi bài học của sách k
 
 ## Cần viết
 - Lời giải bài tập 4 (container mỗi job, proxy mạng ra giữ khóa bí mật), có test.
-- Một bài test tải: một máy chủ chịu được bao nhiêu session SDK đồng thời, có đo đạc.
+- Bài test tải với việc thật (nhiều lượt, có `Bash`) và đo rate limit của API ở quy mô lớn.
