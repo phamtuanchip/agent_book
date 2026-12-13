@@ -52,6 +52,23 @@ cố tình hỏng (trả bản ghi theo thứ tự ngược) đã được chạ
 đang dùng thì giữ nguyên hình dạng: bản ghi theo thứ tự, khóa theo dự án, session và subpath, và một dòng tóm tắt được
 cập nhật khi `append`.
 
+**Chạy thật: tiếp tục trên "máy khác"** (2026-12-13,
+[`code/examples/resume_elsewhere.py`](../code/examples/resume_elsewhere.py)). Hai lần chạy dùng hai thư mục cấu hình
+khác nhau (`CLAUDE_CONFIG_DIR`), nên lần thứ hai **không có bản ghi nào trên đĩa của nó**; thứ duy nhất hai lần chung là
+file SQLite của kho:
+
+```console
+$ python examples/resume_elsewhere.py /tmp/hostA s.db /tmp/work "Remember the code word maple-42. Reply OK."
+session 41c3c6a1-…  cost $0.0003  answer 'OK'
+$ python examples/resume_elsewhere.py /tmp/hostB s.db /tmp/work "What was the code word?" 41c3c6a1-…
+session 41c3c6a1-…  cost $0.0005  answer 'The code word was **maple-42**.'
+```
+
+Đối chứng: cùng lệnh thứ hai trên một thư mục cấu hình mới **không** có `session_store` thất bại với `No conversation
+found with session ID`. Ví von: sổ bảo dưỡng nằm ở văn phòng hãng chứ không nằm trong hộc xe, nên xưởng nào cũng đọc
+được lịch sử của chiếc xe. Lưu ý: thư mục làm việc phải cùng đường dẫn ở cả hai máy, vì khóa dự án trong kho được suy
+ra từ nó.
+
 Hãy để ý các system message `mirror_error`: khi không ghi được một lô vào kho, SDK bỏ lô đó và chạy tiếp.
 
 Khi một lần chạy kết thúc vì chạm giới hạn (`error_max_turns`), kết quả vẫn mang `session_id`: hãy tiếp tục với giới
@@ -119,4 +136,4 @@ tương tự cho mọi thứ đã commit. Hãy ưu tiên git: nó được chia 
 - **Không ghim model**, để nó thay đổi dưới chân một agent đang chạy tốt.
 
 ## Cần viết
-- Chạy thật: tiếp tục một session trên một máy khác từ `SQLiteSessionStore`.
+- Tiếp tục session khi worker chết **giữa** một lượt (không phải giữa hai lượt), và đo lô nào bị mất.
