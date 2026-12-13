@@ -100,6 +100,31 @@ bằng tiếng Anh.
 - Giao thức A2A: https://github.com/a2aproject/A2A
 - Tài liệu Claude API (trang chủ): https://platform.claude.com/docs
 
+## Hệ sinh thái Claude (chương 20, mở ngày 2026-12-13)
+
+- Models overview (dòng model, giá, model ID theo kênh): https://platform.claude.com/docs/en/about-claude/models/overview
+- Pricing: https://platform.claude.com/docs/en/about-claude/pricing
+- Prompt caching: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+- Compaction: https://platform.claude.com/docs/en/build-with-claude/compaction-threshold
+- Memory tool: https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool
+- Files API: https://platform.claude.com/docs/en/build-with-claude/files
+- Agent Skills: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview
+- Claude Managed Agents (beta): https://platform.claude.com/docs/en/managed-agents/overview
+- Managed Agents memory stores: https://platform.claude.com/docs/en/managed-agents/memory
+- Plugin marketplaces của Anthropic: https://code.claude.com/docs/en/plugins/anthropic-marketplaces
+- Scheduled tasks trong Claude Code: https://code.claude.com/docs/en/routines
+- Claude Cowork: https://claude.com/product/cowork
+- Claude in Chrome: https://claude.com/claude-for-chrome
+- Claude for Microsoft 365: https://claude.com/claude-for-excel
+- Claude Design: https://claude.com/product/claude-design và https://www.anthropic.com/news/claude-design-anthropic-labs
+- Claude Tag (Slack): https://code.claude.com/docs/en/claude-tag
+- Claude Security (public beta): https://claude.com/product/claude-security và https://code.claude.com/docs/en/claude-security
+- Claude's constitution: https://www.anthropic.com/constitution
+- Access Transparency: https://platform.claude.com/docs/en/manage-claude/access-transparency
+- Ảnh tham khảo của bên thứ ba (không phải nguồn chính thức, chỉ dùng làm danh sách kiểm tra):
+  [`assets/reference/claude-ecosystem-infographic.gif`](../assets/reference/claude-ecosystem-infographic.gif), tác
+  giả Rakesh Gohel.
+
 ## Cách kiểm tra các nguồn này
 
 Các trang trên code.claude.com, platform.claude.com và anthropic.com được mở ngày 2026-12-12; code mẫu được kiểm tra
