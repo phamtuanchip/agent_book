@@ -1,0 +1,60 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Từ bàn thử đến ca trực</title><link rel="stylesheet" href="book.css"><body><nav><a href="index.html">Mục lục</a><a class="pdf" href="phat-trien-agent-voi-claude.pdf">Tải PDF</a></nav><article id="van-hanh-va-lua-chon"><h1>Từ bàn thử đến ca trực</h1>
+<p>Sáng hôm sau, Mai mở hàng chờ và thấy hai bản nháp giống nhau cho G07. Cả hai đều đúng số liệu. Một yêu cầu đã được nhận hai lần sau khi giao diện mất kết nối. Nếu chỉ đo độ đúng của câu trả lời, bảng theo dõi sẽ báo hai lần thành công. Chương này đưa đơn vị đánh giá về đúng chỗ của nó: một hồ sơ có một kết quả có thể truy lại.</p>
+<h2>Context, state và bằng chứng</h2>
+<p>Context là những gì một lần gọi model được nhìn thấy. State là dữ liệu ứng dụng cần giữ qua các lần gọi hoặc lần khởi động lại. Mai lưu mã hồ sơ, phiên bản bảng kê, trạng thái duyệt và mã chứng từ ở kho bền vững. Mỗi lần gọi, chương trình chỉ dựng context từ phần cần cho bước hiện tại. Khi rút ngắn lịch sử, luôn giữ mã chứng từ và cờ “đơn vị chưa xác nhận”. Mất cờ đó có thể biến một giả định thành kết luận.</p>
+<figure><img src="van-hanh-va-lua-chon.svg" alt="Các trạng thái của hồ sơ"><figcaption>Các trạng thái của hồ sơ</figcaption></figure>
+
+<p>Mũi tên ngang mô tả luồng thường. Nhánh dọc là trạng thái có thể khôi phục. Không worker nào trong luồng này có chức năng gửi thư.</p>
+<p>Hai worker cùng nhận hồ sơ phải tranh quyền chuyển trạng thái bằng một thao tác nguyên tử. Ví dụ, cập nhật hàng chỉ khi phiên bản hiện tại vẫn là 7, tăng lên 8 và ghi sự kiện trong cùng giao dịch. Worker nhận kết quả 0 hàng cập nhật phải đọc lại. Khi có bước ghi bên ngoài, dùng mã yêu cầu ổn định và đối chiếu kết quả ở đích trước khi thử lại. Đặt giới hạn số worker toàn hệ thống và số lượt mỗi hồ sơ. Tăng song song khi chỉ có ba chứng từ sẽ nhân chi phí điều phối mà ít thay đổi thời gian chờ.</p>
+<h2>Eval và human review</h2>
+<p>Dùng ba phiếu mẫu của chương thực hành. G07 phải trả +1 cùng một nguồn. G08 có số chênh bằng 0. G09 phải giữ trạng thái cần xác minh đơn vị. Chấm riêng phần số học, căn cứ, tuân thủ quyền và trạng thái cuối. Một phép cộng đúng không cứu được lần đọc sai quyền. Để tránh học thuộc ba phiếu, giữ riêng các ca thiếu dòng, mã trùng và hồ sơ vừa thay đổi sau lúc soạn. Ghi phiên bản fixture cùng mỗi kết quả.</p>
+<p>Người duyệt cần thấy hai dòng gốc, đơn vị, chứng từ đã đọc, câu nào do model đề xuất và thao tác cụ thể đang chờ. Nếu bản ghi đã đổi từ lúc soạn đến lúc duyệt, đánh dấu nháp lỗi thời rồi đối soát lại. Một nút “đồng ý” thiếu đối tượng và phiên bản không đủ để giải thích quyết định sau này.</p>
+<h2>Góc đào sâu · phát hiện công việc biến mất</h2>
+<p>Có hai kiểu đêm yên ắng. Ở đêm thứ nhất mọi phiếu đều khớp. Ở đêm thứ hai bộ lập lịch không chạy. Muốn phân biệt, ghi dấu hoàn tất gồm thời điểm, số hồ sơ đã xét và số lỗi. Một lịch kiểm độc lập cảnh báo khi quá hạn vẫn thiếu dấu hoàn tất. Với mỗi run, ghi số lượt gọi tool, thời gian chờ, chi phí nếu có và nguyên nhân dừng. Chỉ lưu phần trích cần cho việc kiểm lại, đặt hạn lưu trữ theo loại dữ liệu.</p>
+<h2>Chọn một trợ lý cho review code</h2>
+<p>Đối chiếu ngày 13/12/2026. Hãy chạy cùng một bài đọc diff trên cùng revision, cùng test và cùng quyền đọc. Không dùng số lượt hoàn tất của demo làm bảng xếp hạng.</p>
+<table>
+<thead>
+<tr>
+<th>Công cụ</th>
+<th>Tình huống thử</th>
+<th>Điều kiện, môi trường và giới hạn</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Claude Code</td>
+<td>Đọc diff và lần theo hàm đổi đơn vị</td>
+<td>Phiên trong dự án, cấu hình tool và quyền chạy. Kiểm tra phạm vi workspace trước khi cho test. <a href="https://code.claude.com/docs/en/overview">Tài liệu</a></td>
+</tr>
+<tr>
+<td>Codex CLI</td>
+<td>Review cục bộ, diễn giải test thất bại</td>
+<td>Chạy ở terminal, cần kiểm tra chính sách phê duyệt và sandbox của phiên. Một lệnh test vẫn thực thi mã trong repo. <a href="https://developers.openai.com/codex/cli/">Tài liệu</a></td>
+</tr>
+<tr>
+<td>GitHub Copilot</td>
+<td>Trao đổi về code trong ngữ cảnh GitHub</td>
+<td>Xác định bề mặt dùng và quyền truy cập repo của tài khoản. Khi cần output máy người dùng, cung cấp kết quả test từ đúng revision. <a href="https://docs.github.com/en/copilot/concepts/copilot-surfaces/copilot-on-github">Tài liệu</a></td>
+</tr>
+<tr>
+<td>Gemini CLI</td>
+<td>Khám phá repo từ terminal, xin giải thích một thay đổi</td>
+<td>Kiểm tra xác thực, cấu hình sandbox và quyền cho tool ở môi trường đang chạy. Tính năng và giới hạn phụ thuộc cấu hình. <a href="https://geminicli.com/docs/">Tài liệu</a></td>
+</tr>
+</tbody>
+</table>
+<h2>Checklist trước khi giao ca</h2>
+<ul>
+<li>Có thể chạy lại ca đúng, ca thiếu nguồn và ca bị từ chối bằng dữ liệu hư cấu.</li>
+<li>Tool có schema hẹp, kiểm tra quyền trước khi đọc và giới hạn lượng dữ liệu trả về.</li>
+<li>Có ngân sách thời gian, số lượt và mức song song. Có đường chuyển người khi hết ngân sách.</li>
+<li>Bản nháp gắn với phiên bản nguồn. Người duyệt thấy hành động và hậu quả trước khi ký.</li>
+<li>Có thể phân biệt hồ sơ xử lý lại với hồ sơ mới, phân biệt không có lỗi với job không chạy.</li>
+</ul>
+<h2>Lỗi thường gặp, bài tập và lời giải</h2>
+<p>Một dashboard báo “3/3 hoàn tất” sau khi xử lý G07 hai lần và G09 một lần. Hãy tìm hồ sơ thiếu. Đáp án là G08. Đếm theo mã hồ sơ và phiên bản dữ liệu cho output <code>2/3 hồ sơ duy nhất</code>. Theo dõi thêm số lượt xử lý để nhìn ra công việc lặp. Thử đổi bản kê G07 sau khi người duyệt đã mở trang: lệnh chấp nhận nháp cũ phải trả trạng thái lỗi thời và giữ nguyên bản ghi mới.</p>
+<h2>Tóm tắt</h2>
+<p>Chất lượng của một hệ thống agent bao gồm cả cách nó thất bại, dừng lại và giải thích điều đã làm. Chọn công cụ sau khi đã xác định được bằng chứng, giới hạn quyền và tiêu chí nghiệm thu cho công việc.</p>
+<h1>Kỷ nguyên AI assistant và bot</h1>
+<p><em>Mục dành cho tác giả bổ sung sau.</em></p></article><nav><a href="review-code-phong-thu.html">Chương trước</a></nav></body></html>

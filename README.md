@@ -1,5 +1,10 @@
 # Phát triển Agent với Claude
 
+**Ấn bản tiếng Việt** · [Đọc sách](https://phamtuanchip.github.io/agent_book/) · [Tải PDF](https://phamtuanchip.github.io/agent_book/phat-trien-agent-voi-claude.pdf)
+
+Nguồn Markdown và ví dụ của ấn bản được chọn trong `tools/build_edition.py`. Chạy `python -B -m unittest discover -s examples` để thử offline. Dựng HTML và PDF bằng `python -B tools/build_edition.py` (Python Markdown và Chrome/Edge). Bản tiếng Anh và các tài liệu bên dưới thuộc lần biên soạn trước.
+
+
 Sách thực hành về AI agent cho người bắt đầu từ số 0: agent là gì; cách xây, chạy, quan sát và quản trị agent với
 Claude (Claude Code, Claude Agent SDK, Messages API và Managed Agents); và cuối cùng là cách thiết kế, tự xây
 **nền tảng agent độc lập của riêng bạn**.

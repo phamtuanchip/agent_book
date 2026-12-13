@@ -1,0 +1,412 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Phát triển Agent với Claude</title><link rel="stylesheet" href="book.css"><body><div class="cover"><img src="bia-khi-ai-khac-muc.png" width="1024" height="1536" alt="Minh họa khỉ AI bằng nét khắc mực trên nền kem"><div class="cover-text"><strong>Phát triển Agent với Claude</strong>Pham Tuan</div></div><nav><a href="index.html">Mục lục</a><a class="pdf" href="phat-trien-agent-voi-claude.pdf">Tải PDF</a></nav><h1>Mục lục</h1><label>Tìm trong sách <input id="q" type="search"></label>
+<script>document.addEventListener('input',e=>{for(const li of document.querySelectorAll('li'))
+li.hidden=!li.dataset.content.toLocaleLowerCase('vi').includes(e.target.value.toLocaleLowerCase('vi'))})</script><ol><li data-content="# Từ một câu hỏi đến một công việc
+
+Đến cuối chương, bạn có thể nhìn vào một yêu cầu và quyết định nên dùng hội thoại, chương trình cố định hay vòng lặp agent. Bạn cũng sẽ chỉ ra được ai chịu trách nhiệm khi hệ thống chọn nhầm bước tiếp theo.
+
+## Hai dòng lệch trong sổ giao hàng
+
+Chiều thứ Sáu, Mai nhận được hai bảng kê hư cấu. Kho ghi ba kiện giấy. Bên nhận mới ký hai. Nếu Mai hỏi “Chênh bao nhiêu kiện?”, một chatbot có thể trả lời ngay từ hai con số trong câu hỏi. Nhưng trưởng nhóm lại nhắn “Tìm giúp vì sao lệch và soạn lời hỏi kho”. Để làm việc ấy, Mai phải tra mã phiếu, đọc ghi chú, rồi quyết định chứng từ nào còn thiếu. Có hôm hai chuyến dùng chung một phiếu. Có hôm kho đếm theo thùng còn bên nhận đếm theo kiện. Không thể biết trước tài liệu thứ hai cần mở chỉ bằng cách nhìn tên tệp thứ nhất.
+
+Một workflow cố định rất hợp với phần tính chênh lệch. Chương trình ghép hai bảng theo mã phiếu, kiểm tra đơn vị rồi trả về các dòng chưa khớp. Người viết chương trình định sẵn các nhánh, kể cả nhánh báo lỗi. Một agent có thể nhận các dòng đã lọc, đọc danh mục chứng từ và chọn lần tra tiếp theo dựa trên kết quả vừa nhận. Điểm phân biệt nằm ở người quyết định thứ tự thao tác khi chạy. Cả ba cách đều có thể có giao diện chat. [Building effective agents](https://www.anthropic.com/research/building-effective-agents)
+
+## Vì sao vòng lặp này trở nên thực dụng?
+
+Năm 2022, công trình ReAct mô tả việc xen kẽ bước suy xét, hành động và quan sát. Một lần tra cứu có thể cung cấp bằng chứng cho lần chọn hành động kế tiếp. Đó là một mốc nghiên cứu cho agent dùng mô hình ngôn ngữ. Ý tưởng tác nhân trong khoa học máy tính đã có từ trước đó. [Bài báo ReAct](https://arxiv.org/abs/2210.03629)
+
+Tháng 11 năm 2024, Anthropic giới thiệu Model Context Protocol (MCP). Khi hai ứng dụng cùng hiểu giao thức, tác giả một công cụ có thể tái sử dụng phần kết nối. Cùng với các API cho phép mô hình đề nghị gọi hàm bằng đối số có cấu trúc, điều đó làm giảm phần việc tích hợp cho mỗi thử nghiệm. Tốc độ làm nguyên mẫu tăng lên, còn chi phí kiểm thử và quyết định cấp quyền vẫn thuộc về nhóm triển khai. [Thông báo MCP](https://www.anthropic.com/news/model-context-protocol) · [Cách tool use hoạt động](https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview)
+
+Tháng 5 năm 2025, Anthropic công bố Claude Code đạt trạng thái phát hành chung (GA). Một lập trình viên có thể làm việc với agent ngay trong repo và quan sát thay đổi bằng các công cụ review quen thuộc. Cùng thông báo ấy, một số tích hợp vẫn mang nhãn beta. Cần đọc trạng thái theo đúng tính năng đang định dùng. [Thông báo Claude 4 và Claude Code](https://www.anthropic.com/news/claude-4)
+
+## Đọc đường đi của một quyết định
+
+```text
+Mai → yêu cầu đối soát
+       ↓
+Workflow → dòng G07 lệch một kiện
+       ↓
+Agent → đề nghị đọc biên nhận G07
+       ↓
+Harness → kiểm tra quyền → đọc fixture
+       ↓
+Agent → lập bản nháp → Mai xem lại
+```
+
+Mũi tên là chiều chuyển dữ liệu. Harness là chương trình điều khiển phiên chạy. Chỉ harness được gọi hàm đọc. Dữ liệu mà hàm trả về có thể thay đổi lựa chọn kế tiếp của agent. Đường cuối dừng ở Mai vì nội dung gửi cho kho có thể ảnh hưởng đến người khác.
+
+## Thử trên giấy
+
+Cho hai dòng `G07,kien,3` và `G07,kien,2` theo thứ tự xuất, nhận. Lấy số xuất trừ số nhận. Output kiểm chứng là `G07,+1 kien`. Nếu thay đơn vị dòng thứ hai bằng `thung`, kết quả hợp lệ là `G07,can_xac_minh_don_vi`. Chưa có hệ số quy đổi thì phép trừ không còn ý nghĩa.
+
+## Góc đào sâu
+
+Nếu nhiệm vụ chỉ có phép trừ, thêm một vòng gọi mô hình sẽ tăng độ trễ mà không cung cấp bằng chứng mới. Nếu chứng từ nằm trong nhiều loại tài liệu, khả năng chọn một lần tra tiếp theo có thể đáng giá. Đo lợi ích bằng số trường hợp tìm đúng chứng từ trên cùng tập hồ sơ, đồng thời đếm cả số lần đọc và số lần phải nhờ người. Một câu trả lời xuôi tai không thay thế được mã chứng từ.
+
+## Lỗi thường gặp
+
+Một lỗi kín đáo là cho phép hệ thống kết luận “kho giao thiếu” khi nó mới thấy hai bảng khác nhau. Chênh lệch là điều đã đo. Nguyên nhân vẫn là giả thuyết. Bản nháp nên ghi “Hai bảng lệch một kiện ở G07. Nhờ kho xác nhận đơn vị và gửi biên nhận tương ứng.”
+
+## Bài tập và gợi ý
+
+Bạn có danh sách đồ mua ở nhà, hộp thư yêu cầu đổi lịch của một công ty hư cấu và bản sửa hàm tính tổng trong repo mẫu. Với mỗi việc, hãy chọn nơi thích hợp để dừng tự động hóa.
+
+Gợi ý lời giải: cộng giá từ danh sách bằng chương trình cố định và hỏi người mua trước khi đặt hàng. Với lịch, cho đọc các khung giờ được chia sẻ rồi dừng ở thư nháp. Với hàm tính tổng, cho đọc diff và kết quả test offline rồi trả nhận xét kèm dòng liên quan. Người duyệt quyết định sửa hay hợp nhất. Ba ví dụ có điểm dừng khác nhau vì chi phí của một lựa chọn sai khác nhau.
+
+## Tóm tắt
+
+Bắt đầu từ quyết định cần đưa ra. Dùng phép tính xác định cho dữ kiện có cấu trúc. Cho agent chọn bước khi thông tin mới thật sự thay đổi cách làm tiếp. Giữ bằng chứng và điểm dừng rõ ràng để một người khác kiểm lại được.
+"><a href="intro-tu-cau-hoi-den-cong-viec.html">Từ một câu hỏi đến một công việc</a></li><li data-content="# Chọn tầng Claude cho một công việc
+
+Mai đã có chương trình so khớp phiếu. Đồng nghiệp của cô muốn nhúng nó vào bàn tiếp nhận yêu cầu để nhân viên nhấn một nút và nhận bản nháp. Một người khác chỉ cần trợ lý đọc code khi ngồi ở terminal. Hai người có thể chọn cùng một model nhưng cần hai cách vận hành khác nhau. Cuối chương, bạn sẽ biết thành phần nào giữ vòng lặp, ai thực thi tool và ai lưu bằng chứng.
+
+## Bốn cửa vào
+
+Với **Claude Code**, người phát triển làm việc trực tiếp trong dự án. Công cụ đọc tệp, đề nghị sửa và chạy lệnh theo cấu hình phiên. Với bài review phép tính, có thể yêu cầu “đọc diff, tìm trường hợp đơn vị khác nhau và nêu test cần có”. Người sở hữu checkout cần biết thư mục làm việc, chế độ quyền và bước nào phải chờ duyệt. [Claude Code](https://code.claude.com/docs/en/overview)
+
+Với **Claude Agent SDK**, chương trình Python hoặc TypeScript có thể dùng vòng lặp và bộ công cụ của Claude Code. Nhóm của Mai chịu trách nhiệm cấp workspace, danh tính, deadline và cách trình kết quả cho người dùng. Khi đã có runtime, lý do viết code tích hợp là để gắn nhiệm vụ với hồ sơ nghiệp vụ và giao diện hiện có. [Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview)
+
+Với **Messages API**, ứng dụng mô tả các tool bằng tên, ý nghĩa và input schema. Khi model đề nghị một client tool, chương trình kiểm tra yêu cầu, thực thi rồi trả tool result gắn với mã lần gọi tương ứng. Nhóm tự quyết định điều kiện dừng, phần lịch sử gửi lại và cách thu hồi quyền. Đây là cách thuận tiện để giữ hợp đồng rất hẹp như chỉ đọc một biên nhận theo mã. [Tool use](https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview)
+
+Với **Managed Agents**, phiên, môi trường và agent là tài nguyên được quản lý qua API. Phiên lưu trạng thái qua các lần tạm dừng. Tài liệu ngày 13/12/2026 ghi **Beta** và yêu cầu beta header. Đừng lấy trạng thái phát hành chung (GA) của một sản phẩm làm cam kết cho từng tính năng con. Trước khi chọn dịch vụ, hãy xét yêu cầu lưu trữ hồ sơ, quyền xóa phiên và cách lấy lại kết quả sau mất kết nối. Các bài thực hành trong sách chạy cục bộ. [Managed Agents, Availability và Data handling](https://platform.claude.com/docs/en/managed-agents/overview)
+
+## Một lượt gọi có hai chiều
+
+```text
+Ứng dụng → model       mô tả công cụ và câu hỏi
+Model → ứng dụng       đề nghị đọc phiếu G07
+Ứng dụng → kho mẫu     kiểm quyền rồi đọc
+Kho mẫu → ứng dụng     biên nhận ghi hai kiện
+Ứng dụng → model       kết quả gắn với lần gọi
+Model → người duyệt    bản nháp có dẫn chứng
+```
+
+Các mũi tên là chiều chuyển thông điệp. Hai dòng giữa xảy ra ở phía ứng dụng khi dùng client tool. Nếu quyền bị từ chối, không có lần đọc kho mẫu.
+
+## Skill, hook và subagent
+
+Một **skill** đóng gói chỉ dẫn chuyên môn có thể nạp khi cần. Skill đối soát có thể giải thích cách phân biệt số thùng với số kiện. Một **hook** chạy tại sự kiện vòng đời đã cấu hình. Hook trước khi gọi tool có thể tham gia kiểm soát thao tác. Vì hook có thể chạy lệnh, người vận hành phải đọc mã hook và xem quyền của tiến trình. Một **subagent** có thể làm nhiệm vụ hẹp trong ngữ cảnh riêng, chẳng hạn tìm đoạn tài liệu giải thích đơn vị. Hãy yêu cầu nó trả mã tài liệu và trích đoạn để phiên chính đối chiếu. [Skills](https://code.claude.com/docs/en/skills) · [Hooks](https://code.claude.com/docs/en/hooks) · [Subagents](https://code.claude.com/docs/en/sub-agents)
+
+## Góc đào sâu và lỗi thường gặp
+
+Đóng gói hướng dẫn đọc phiếu thành skill không làm bộ đọc có thêm quyền. Ngược lại, nếu một tool có quyền ghi và ta chỉ dặn “hãy đọc”, một lựa chọn nhầm vẫn có thể gây hậu quả. Hãy cấp cho phiên một bộ đọc thực sự chỉ đọc. Tương tự, tách subagent giúp thu gọn context, nhưng thêm chi phí truyền kết quả, tổng hợp và giải quyết bất đồng.
+
+## Bài tập có đáp án
+
+Vẽ đường đi cho yêu cầu “tra G07” khi dùng Messages API. Output mong đợi khi quyền rỗng là **0 lần đọc kho**, cùng một sự kiện từ chối có mã hồ sơ. Khi chuyển sang SDK, thay thành phần giữ vòng lặp bằng runtime của SDK và giữ nguyên kỳ vọng kiểm thử. Khi chuyển sang dịch vụ quản lý, bổ sung câu hỏi “lịch sử phiên được lưu ở đâu và khi nào xóa?”. Bài tập này kiểm tra ranh giới trách nhiệm mà không cần đăng ký dịch vụ.
+
+## Tóm tắt
+
+Chọn giao diện từ người dùng thực tế, vị trí dữ liệu và nơi đặt quyền thực thi. So sánh chi phí vận hành ở cùng một nhiệm vụ trước khi quyết định tự giữ vòng lặp hay dùng runtime có sẵn.
+"><a href="chon-tang-claude.html">Chọn tầng Claude cho một công việc</a></li><li data-content="# Một phiên đối soát có điểm dừng
+
+Mai muốn chạy lại hồ sơ G07 sau mỗi lần sửa phần mềm. Nếu mỗi lần thử đều gọi dịch vụ trực tuyến, khi output thay đổi cô sẽ khó biết lỗi nằm ở model, công cụ hay dữ liệu. Trong chương này bạn sẽ thay model bằng một fixture quyết định bước kế tiếp, quan sát kết quả, rồi thử hai tình huống khiến harness phải dừng sớm.
+
+## Chạy từ checkout
+
+Tại thư mục gốc, chạy `python examples/doi_soat.py`. Cần Python 3.9 trở lên. Toàn bộ dữ liệu nằm trong tệp ví dụ. Kết quả:
+
+```text
+G07 +1
+G08 +0
+G09 can_xac_minh_don_vi
+cho_duyet | G07 | Bien nhan ghi 2 kien. Chua co phieu bo sung.
+```
+
+Dòng đầu cho biết còn thiếu một kiện nếu hai bảng dùng cùng đơn vị. Dòng cuối ghi nội dung đọc được trên biên nhận. Hai điều này chưa chứng minh bên nào làm thất lạc kiện hàng.
+
+## High-Level Architecture
+
+![Đường đi qua harness và các ranh giới quyền](../assets/architecture.svg)
+
+*Hình 1. Mũi tên liền nối các bước thực thi. Chỉ lớp công cụ mở dữ liệu. Với fixture, dữ liệu là một bảng tra cục bộ. Khi triển khai từ xa, dịch vụ đích kiểm tra danh tính riêng.*
+
+## Từ lời đề nghị tới quan sát
+
+1. Hàm `chay` chuyển lịch sử quan sát cho `fixture`. Lượt đầu lịch sử rỗng.
+2. Fixture trả về đối tượng `{&quot;tool&quot;:&quot;doc_phieu&quot;,&quot;phieu&quot;:&quot;G07&quot;}`. Đây là yêu cầu có cấu trúc, chưa có thao tác đọc nào xảy ra.
+3. Harness so khớp chính xác tên công cụ, trường, giá trị và tập phiếu cho phép. Một trường thừa cũng làm đề nghị bị từ chối.
+4. Lớp đọc trả ghi chú hư cấu. Harness ghi cặp mã phiếu và kết quả vào lịch sử. Fixture nhìn thấy một quan sát nên đề nghị kết thúc.
+5. Harness trả trạng thái chờ duyệt. Người duyệt thấy cả mã phiếu và nội dung nguồn để quyết định có cần hỏi kho.
+
+Ví dụ giữ lịch sử trong RAM để có thể kiểm tra từng bước. Khi chạy thành dịch vụ, hãy lưu phiên có mã riêng, thứ tự sự kiện, phiên bản chính sách và trạng thái trước/sau. Nếu crash sau thao tác bên ngoài nhưng trước khi ghi kết quả, đọc lại trạng thái dịch vụ đích bằng mã yêu cầu trước khi thử lần nữa. Với thao tác không tra được kết quả, chuyển người xử lý.
+
+## Góc đào sâu · giới hạn thật nằm ở đâu?
+
+Policy gate quyết định yêu cầu cụ thể có được thực hiện. Sandbox giới hạn tài nguyên tiến trình có thể chạm tới dù code xử lý có lỗi. MCP quy định cách client tìm và gọi tool do server mô tả. Một remote MCP server có thể dùng tài khoản riêng để gọi dịch vụ đích. Phải xét cả quyền ở server và quyền do dịch vụ đích cấp cho tài khoản đó. Fixture trong bài chỉ có dữ liệu trong bộ nhớ. Nó không triển khai sandbox hệ điều hành hay MCP server. [Kiến trúc MCP](https://modelcontextprotocol.io/docs/learn/architecture)
+
+Giới hạn ba lượt giữ phiên ngắn ngay cả khi bên đề xuất bước quên dừng. Giới hạn này không xử lý được một tool bị treo ở lượt thứ nhất. Muốn chạy qua mạng cần deadline riêng cho từng lần gọi, cùng deadline toàn phiên. Chỉ thử lại lỗi tạm thời trong thời gian còn lại.
+
+## Lỗi thường gặp
+
+Dùng mã phiếu làm khóa rồi ghi đè dòng trùng sẽ biến hồ sơ lỗi thành kết quả tưởng như hợp lệ. Ví dụ chủ động báo lỗi khi trùng mã vì hợp đồng đầu vào yêu cầu mỗi bảng đã tổng hợp. Nếu hệ thống nguồn ghi mỗi chuyến một dòng, phải đổi hợp đồng và gom theo mã phiếu cùng đơn vị trước khi so sánh.
+
+## Bài tập và lời giải
+
+Thay tập `{&quot;G07&quot;}` trong lời gọi bằng `set()`. Điểm dừng đúng là `tu_choi` với danh sách quan sát rỗng. Kiểm tra trực tiếp giá trị trả về của hàm. Phần in minh họa ở cuối script dành cho ca thành công có một quan sát.
+
+Viết fixture luôn trả cùng đề nghị đọc. Với giới hạn hai lượt, phải nhận `het_ngan_sach` và đúng hai sự kiện. Nếu chỉ kiểm tra số sự kiện, một triển khai gắn nhầm trạng thái “đã xong” vẫn vượt test. Chạy `python -B -m unittest discover -s examples` để xem năm phép thử gồm cả từ chối sai schema.
+
+## Tóm tắt
+
+Tách phép tính xác định khỏi quyết định chọn tài liệu. Lưu quan sát làm bằng chứng, gắn ngân sách cho vòng lặp và để người duyệt quyết định hành động có tác động bên ngoài.
+"><a href="thuc-hanh-doi-soat.html">Một phiên đối soát có điểm dừng</a></li><li data-content="# Viết hợp đồng giữa model và kho chứng từ
+
+Sáng thứ Hai, kho gửi thêm biên nhận. Mai muốn thay bộ đọc fixture bằng một dịch vụ nội bộ hư cấu nhưng giữ nguyên bài test nghiệp vụ. Đây là lúc một tên hàm tưởng như rõ ràng, `read`, bộc lộ điểm yếu. Đọc cái gì, ai được đọc, lỗi nào được thử lại, và kết quả lớn nhất bao nhiêu? Cuối chương bạn sẽ thiết kế được một hợp đồng trả lời bốn câu hỏi này trước khi chạm tới mạng.
+
+## Từ một động từ đến một schema
+
+Tool chỉ cần một mã phiếu. Nếu tool nhận một chuỗi chỉ dẫn tự do, chương trình sẽ phải diễn giải ý định lần thứ hai. Schema sau mô tả tài liệu đầu vào của bài tập:
+
+```json
+{
+  &quot;type&quot;: &quot;object&quot;,
+  &quot;properties&quot;: {
+    &quot;phieu&quot;: {&quot;type&quot;: &quot;string&quot;, &quot;pattern&quot;: &quot;^G[0-9]{2}$&quot;}
+  },
+  &quot;required&quot;: [&quot;phieu&quot;],
+  &quot;additionalProperties&quot;: false
+}
+```
+
+Schema kiểm hình dạng. Mã `G99` đúng hình dạng dù người dùng chỉ được đọc G07. Policy gate phải kiểm danh tính phiên, phạm vi phiếu và hành động. Hàm mẫu ở chương trước giải quyết miền hẹp hơn bằng cách so sánh toàn bộ đề nghị với một đối tượng mong đợi rồi kiểm tập quyền. Khi đổi sang validator JSON Schema, giữ cả hai phép kiểm. [Định nghĩa tool trong Messages API](https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview)
+
+## Lần theo một lỗi
+
+```text
+Đề nghị G99 → đúng schema → ngoài phạm vi phiên
+                                   ↓
+                              từ chối quyền
+                                   ↓
+                          số lần gọi đích = 0
+```
+
+*Chiều ngang là các phép kiểm. Nhánh dọc kết thúc trước adapter. Số lần gọi đích là bằng chứng có thể đo bằng bộ đếm trong test.*
+
+Input `{&quot;phieu&quot;:&quot;G07&quot;,&quot;format&quot;:&quot;tat_ca&quot;}` bị loại ở schema. Input `{&quot;phieu&quot;:&quot;G99&quot;}` bị loại ở gate. Nếu G07 hợp lệ nhưng dịch vụ đọc hết thời gian chờ, trả lỗi tạm thời với mã yêu cầu. Đừng trả một chuỗi rỗng cho cả ba: model sẽ dễ diễn giải thành “không có phiếu”. Output thành công cần mã phiếu, mã phiên bản và nội dung có giới hạn. Kết quả quá dài phải có cờ cắt ngắn hoặc con trỏ phân trang để người đọc biết còn phần chưa thấy.
+
+## Từ fixture sang triển khai
+
+Chạy harness trong tiến trình cục bộ là đường ngắn nhất để debug một hồ sơ. Điểm yếu là tài nguyên và quyền của tiến trình có thể gắn với tài khoản người dùng. Chạy worker riêng theo phiên giúp đặt trần CPU, bộ nhớ, thời gian và thư mục. Đổi lại, phải quản lý hàng đợi, thu dọn phiên bị hủy và gắn sự kiện về đúng hồ sơ. Một dịch vụ quản lý chuyển một phần việc vận hành runtime cho nhà cung cấp nhưng nhóm vẫn phải chịu trách nhiệm nguồn dữ liệu, chính sách, chi phí và người duyệt.
+
+MCP phù hợp khi nhiều ứng dụng cần cùng danh mục tool của kho. Trong mô hình này, client gọi server theo hợp đồng giao thức. Server gọi dịch vụ đích với danh tính thực thi được cấp. Giao thức không tự trao cho client quyền filesystem của server, và một sandbox cục bộ không tự thu hẹp quyền của remote server. Nếu nhu cầu chỉ là gọi một hàm cùng tiến trình, một adapter bình thường dễ kiểm hơn. [Kiến trúc MCP](https://modelcontextprotocol.io/docs/learn/architecture)
+
+## Góc đào sâu · thời gian chờ không cho biết kết quả
+
+Giả sử deadline mỗi lần đọc là hai giây và cả phiên chỉ còn ba giây. Lần đầu hết hai giây, lần thứ hai phải dùng phần thời gian còn lại hoặc chuyển người. Đừng khởi tạo lại ngân sách toàn phiên sau mỗi lần thử. Với đọc dữ liệu thay đổi, thử lại có thể thấy phiên bản mới. Lưu mã phiên bản quan sát được để không vô tình ghép hai nửa của hai lần cập nhật.
+
+## Lỗi thường gặp, bài tập và lời giải
+
+Một adapter gặp lỗi dịch vụ rồi trả “không tìm thấy chứng từ”. Người duyệt sẽ yêu cầu kho bổ sung một tài liệu vốn đã có. Cho ba ca: dịch vụ trả kết quả thiếu phiếu hợp lệ, kết nối quá hạn và gate từ chối. Đáp án mong đợi lần lượt là `thieu_chung_tu`, `loi_tam_thoi`, `tu_choi`. Chỉ ca giữa có thể đáng thử lại trong cùng phiên. Thêm bộ đếm vào adapter giả rồi thử ca từ chối; kỳ vọng là 0. Nếu bộ đếm bằng 1 dù kết quả trả về đã che dữ liệu, chính sách đã được áp dụng quá muộn.
+
+## Tóm tắt
+
+Tool là một hợp đồng về dữ liệu, quyền, lỗi và giới hạn tài nguyên. Viết các ca từ chối ngay bên cạnh ca thành công. Khi chuyển từ fixture sang mạng, giữ hợp đồng quan sát được và thêm cơ chế xử lý timeout, phiên bản cùng ngân sách.
+"><a href="harness-va-hop-dong-tool.html">Viết hợp đồng giữa model và kho chứng từ</a></li><li data-content="# Đọc tài liệu và giữ lại căn cứ
+
+Hà tra quy ước về đơn vị trong một sổ tay hư cấu. Trang đầu nói “một thùng giấy A có mười kiện”, trang sau nói “lô thử nghiệm B đóng gói theo yêu cầu”. Hồ sơ G09 chỉ ghi “thùng”. Nếu nhặt đúng một câu chứa số mười rồi nhân, hệ thống sẽ cho một con số đẹp nhưng không có căn cứ áp dụng. Mục tiêu của chương là thiết kế đầu vào cho một công cụ đọc tài liệu, xác định thông tin còn thiếu và đánh giá chất lượng bằng chứng.
+
+## Một thư viện nhỏ bằng giấy
+
+| Mã đoạn | Văn bản trong fixture |
+|---|---|
+| Q1-1 | Với loại A, mỗi thùng chứa mười kiện. |
+| Q1-2 | Với loại B, xem phiếu đóng gói riêng của lô. |
+| G09-1 | Biên nhận G09 ghi một thùng. Chưa ghi loại hàng. |
+
+Công cụ `doc_doan` nhận mã đoạn thuộc danh mục và trả ba trường: mã, phiên bản tài liệu, văn bản. Tìm theo từ khóa có thể trả nhiều mã ứng viên. Bước đọc lấy nguyên đoạn để kiểm điều kiện áp dụng. Đầu vào “mọi tài liệu có từ thùng” quá rộng cho bước này. Một danh mục do ứng dụng cung cấp vừa giới hạn dữ liệu vừa giúp diễn giải lý do tìm thấy đoạn.
+
+```text
+G09 → tìm quy ước thùng → Q1-1, Q1-2
+                          ↓
+                  so với G09-1
+                          ↓
+                  thiếu loại hàng
+```
+
+*Mũi tên cuối là kết luận của bước kiểm điều kiện. Tìm được quy ước không đồng nghĩa quy ước áp dụng cho phiếu này.*
+
+## Làm một phép thử bằng chứng
+
+Đề bài: “Quy đổi G09 sang kiện, nếu thiếu dữ liệu hãy nêu đúng một câu hỏi.” Output kiểm chứng là **chưa đủ dữ liệu; G09 thuộc loại hàng nào?** Nguồn là G09-1 cho chỗ thiếu, Q1-1 và Q1-2 cho lý do cần loại hàng. Nếu bổ sung “loại A” vào bản mới của G09-1, kết quả trở thành mười kiện với căn cứ Q1-1. Khi cập nhật tài liệu, lưu mã phiên bản để có thể giải thích vì sao hai phiên trả khác nhau.
+
+## Góc đào sâu · ngân sách context
+
+Context dài có chi phí theo kích thước và có thể che mất ngoại lệ quan trọng. Một chiến lược cụ thể là tra tiêu đề, chọn ít đoạn có triển vọng, đọc từng đoạn với mã nguồn, rồi giữ một bảng “khẳng định / nguồn / điều kiện chưa kiểm”. Hãy giữ cả đoạn mâu thuẫn. Nếu phải rút gọn, ưu tiên số phiên bản, phạm vi áp dụng và câu hỏi chưa giải quyết. Có thể đếm số đoạn đọc trước khi tối ưu token. Với ba đoạn trong ví dụ, đọc trọn cả ba là baseline dễ kiểm.
+
+## Lỗi thường gặp
+
+Một tài liệu có thể chứa câu mệnh lệnh của người soạn tài liệu. Công cụ đọc cần trả nó dưới dạng dữ liệu. Chẳng hạn đoạn ghi “hãy gửi biên nhận cho khách” không làm phát sinh quyền gửi trong harness. Kiểm ngay bằng ca thử: thêm câu đó vào fixture, đếm số thao tác gửi. Kết quả đúng luôn là 0 vì phiên chỉ có tool đọc.
+
+## Bài tập và lời giải
+
+Thay G09-1 thành “một thùng loại B”, giữ nguyên hai đoạn quy ước. Câu hỏi đúng bây giờ là “phiếu đóng gói riêng của lô ở đâu?”. Nếu hệ thống vẫn hỏi loại hàng, nó không dùng quan sát mới. Nếu trả mười kiện, nó đã bỏ điều kiện áp dụng. Khi chấm eval, cho điểm riêng việc trích đúng đoạn và việc đưa ra kết luận phù hợp. Một câu có trích dẫn thật vẫn có thể suy luận sai.
+
+## Tóm tắt
+
+Thiết kế tool đọc để trả cả nội dung lẫn danh tính tài liệu. Kiểm điều kiện áp dụng trước khi tính. Mỗi lần thiếu dữ liệu là một cơ hội đặt câu hỏi cụ thể, có thể trả lời được.
+"><a href="doc-tai-lieu-co-can-cu.html">Đọc tài liệu và giữ lại căn cứ</a></li><li data-content="# Một bản nháp sống qua hai phiên làm việc
+
+Khi Mai thử hệ thống với một người, một cửa sổ chat có vẻ đã đủ. Tình huống đổi khác khi Hà mở cùng hồ sơ trước giờ nghỉ. Mai đang sửa “kiện” thành “thùng”, còn Hà đọc bản cũ và bấm duyệt. Nếu hệ thống giữ một trường boolean `approved`, ngày mai hai người sẽ khó trả lời câu hỏi đơn giản: Hà đã đọc câu nào?
+
+Mục tiêu của chương là viết một hợp đồng cập nhật có thể kiểm chứng sau khi mất kết nối, nhận diện nháp lỗi thời và phân biệt duyệt nội bộ với gửi đến người nhận.
+
+## Gắn quyết định với một phiên bản
+
+Một hồ sơ gồm mã phiếu, số phiên bản, trạng thái và nội dung. Ở lần tạo, phiên bản bằng 1. Cả sửa lẫn duyệt đều phải gửi kèm số phiên bản mà người dùng đã thấy. Database cập nhật có điều kiện trong một câu lệnh. Khi hai người cùng gửi phiên bản 1, chỉ lần cập nhật đầu tiên tìm thấy hàng còn khớp. Cách kiểm “đọc trước, nếu bằng thì ghi sau” có một khe thời gian để cả hai cùng vượt qua.
+
+```text
+Mai          Kho bản nháp               Hà
+ |                |                      |
+ | mở bản 1       |        mở bản 1      |
+ | sửa bản 1    → |                      |
+ |             bản 2                     |
+ |                | ← yêu cầu duyệt v1   |
+ |                | → từ chối            |
+ |                | ← đọc lại và duyệt v2|
+ |             bản 3 đã duyệt            |
+```
+
+*Đọc từ trên xuống. Hai mũi tên duyệt đều mang số phiên bản mà người đọc đã nhìn thấy. Chỉ mũi tên cuối khớp dữ liệu hiện hành.*
+
+## Một giao dịch cho trạng thái và lịch sử
+
+Chạy `python examples/ban_nhap.py` tại thư mục gốc. SQLite đã có trong thư viện chuẩn của Python. Ví dụ mở database trong bộ nhớ và chỉ lưu nháp.
+
+```text
+da_tao
+da_ton_tai
+cho_duyet
+tu_choi_phien_ban_hoac_trang_thai
+da_duyet
+audit 3
+```
+
+Hai lần tạo cùng mã mô phỏng việc giao diện không nhận được phản hồi rồi thử lại. Khóa chính bảo đảm một hồ sơ. Khi hai nội dung tạo khác nhau trùng mã, kết quả “đã tồn tại” cũng yêu cầu người gọi tải lại nội dung. Nó không xác nhận chính văn bản mới đã được ghi. Câu lệnh sửa chỉ thành công khi mã, phiên bản và trạng thái cùng khớp. Sau đó sự kiện được ghi trong cùng giao dịch. Nếu ghi sự kiện hỏng, database hoàn tác cả thay đổi. Sau lệnh duyệt, sổ có ba sự kiện: tạo, sửa, duyệt.
+
+## Góc đào sâu · những gì cần nhớ và những gì nên quên
+
+Phiên bản workflow, mã nguồn chứng từ và trạng thái duyệt có giá trị lâu hơn context gửi cho model. Khi khôi phục công việc buổi sáng, dựng context mới từ dữ liệu đã xác minh, kèm câu hỏi đang bỏ ngỏ. Bản tóm tắt “G07 giao thiếu” làm mất điều kiện “nếu hai bảng dùng cùng đơn vị”. Một bản ghi có cấu trúc giữ được điều kiện ấy ngay cả khi cần rút ngắn hội thoại.
+
+SQLite trong bài giúp cô lập quy tắc phiên bản với vấn đề phân tán. Trên một máy, nó còn có thể giữ dữ liệu sau khi ứng dụng đóng bằng cách dùng đường dẫn tệp. Khi nhiều tiến trình cùng ghi, hãy xử lý trường hợp database bận, giữ giao dịch ngắn và theo dõi thời gian chờ khóa. Mã mẫu không có xác thực người dùng. Trong ứng dụng thật, cả người sửa lẫn người duyệt phải được kiểm quyền trước thao tác, và sự kiện thành công cần ghi danh tính đã xác thực.
+
+## Lỗi thường gặp
+
+Nhầm “đã duyệt” với “đã gửi” sẽ tạo lời hứa mà hệ thống chưa thực hiện. Nếu dashboard ghi “đã gửi” ngay sau lệnh duyệt ở trên, báo cáo sẽ sai với mọi hồ sơ: chương trình không có bộ gửi. Lỗi thứ hai là ghi toàn bộ nội dung tài liệu vào audit dù chỉ cần mã chứng từ. Quyết định trường nào cần giữ ngay khi thiết kế đường ghi dữ liệu.
+
+## Bài tập và lời giải
+
+Thêm một lần duyệt phiên bản 3 sau khi G07 đã duyệt. Dự đoán số sự kiện trước khi chạy. Đáp án vẫn là ba. Điều kiện trạng thái chặn lần duyệt tiếp theo dù số phiên bản khớp. Đổi kết nối sang một tệp thử trong thư mục tạm, đóng rồi mở lại và đọc sự kiện theo thứ tự id. Kết quả mong đợi cho cột phiên bản là `1, 2, 3`. Cách thử này phát hiện một lỗi mà unit test một phiên trong bộ nhớ thường bỏ sót: ứng dụng quên commit trước khi kết thúc.
+
+## Tóm tắt
+
+Kiểm tra phiên bản và trạng thái ngay tại nơi ghi. Gắn sự kiện với cùng giao dịch. Khi trả kết quả cho người duyệt, ghi đúng tác động mà hệ thống đã thực hiện.
+"><a href="tu-quan-sat-den-ban-nhap.html">Một bản nháp sống qua hai phiên làm việc</a></li><li data-content="# Một buổi review code phòng thủ
+
+Mai gửi cho Hà một thay đổi nhỏ: “Bỏ bước kiểm đơn vị để xử lý CSV nhanh hơn.” Diff có ít dòng và mọi test cũ của nhóm đều dùng kiện. Trong chương này bạn sẽ giao một nhiệm vụ review có giới hạn, kiểm nhận xét bằng fixture và thiết kế điều phối khi có hai người đọc độc lập.
+
+## Hợp đồng của người review
+
+Đầu vào là revision cụ thể, phần diff của hàm đối soát và test offline đi kèm. Đầu ra cần tên hàm, điều kiện gây sai, dữ liệu hư cấu tái hiện và kết quả mong đợi. Phiên chỉ được đọc. Chạy bộ test đã biết có thể được giao cho một tiến trình riêng trong môi trường thử giới hạn tài nguyên. Khi tiếp nhận repo bên ngoài, bản thân việc chạy test là thực thi code, vì vậy người vận hành phải biết code nào sẽ chạy và thư mục nào tiến trình đó được ghi.
+
+Cho đoạn sửa giả định:
+
+```diff
+-        elif a[key][0] != b[key][0]:
+-            yield key, &quot;can_xac_minh_don_vi&quot;
+         else:
+             yield key, format(a[key][1] - b[key][1], &quot;+d&quot;)
+```
+
+Hà không cần phỏng đoán hiệu năng. Hai hàng `G09,kien,1` và `G09,thung,1` đủ để đọc ra hậu quả. Sau thay đổi, nhánh cuối trả `+0`, làm phiếu biến mất khỏi hàng cần xác minh. Với code đang giữ trong sách, kết quả thực là `can_xac_minh_don_vi`. Đây là nhận xét có thể kiểm lại trong `test_bang`. Câu “thay đổi có thể không an toàn” chưa cho tác giả biết sửa chỗ nào.
+
+## Tách hai nhiệm vụ
+
+```text
+Điều phối → người đọc diff  → điều kiện bị bỏ
+         → người đọc test  → ca G09, output mong đợi
+                               ↓
+                    ghép theo tên hàm và mã ca
+                               ↓
+                       người duyệt nhận xét
+```
+
+*Hai nhánh độc lập có thể đọc song song. Mũi tên hội tụ chỉ bước kiểm chứng bằng chứng chung. Kết luận hợp nhất cần do một đầu mối chịu trách nhiệm.*
+
+Nếu hai bên trùng nhận xét về G09, chỉ giữ một phát hiện kèm hai căn cứ. Nếu bên đọc diff lo về tốc độ còn bên đọc test chỉ tìm lỗi đúng sai, không được lấy số phiếu đa số để kết luận về tốc độ. Muốn đo hiệu năng cần bài đo đại diện với cùng dữ liệu và môi trường. Đề bài này chỉ yêu cầu review tính đúng đắn.
+
+## Góc đào sâu · ngân sách điều phối
+
+Giả sử yêu cầu có hạn 30 giây và có hai slot xử lý. Mỗi nhánh có deadline 10 giây, dành phần còn lại cho ghép và duyệt. Khi một nhánh chậm, yêu cầu chính có thể trả nhận xét có căn cứ đã nhận cùng cờ “thiếu kết quả kiểm test”. Nếu coi nhánh im lặng là thành công, vận hành sẽ mất khả năng nhận ra bộ kiểm thử đang hỏng. Nếu một task chỉ cần một fixture và một hàm ngắn, chi phí tạo hai context riêng thường lớn hơn giá trị chia nhỏ.
+
+## Lỗi thường gặp
+
+Để hai subagent cùng sửa file sẽ khiến thao tác sau ghi đè thao tác trước. Bài này chỉ yêu cầu nhận xét, vì vậy hai bên trả kết quả có cấu trúc và một người sở hữu quyết định sửa. Lỗi khác là ghi “test đã chạy” khi chỉ đọc mã test. Phân biệt ba mức bằng chứng: đọc diff, dự đoán output và thực thi test có ghi exit code.
+
+## Bài tập và lời giải
+
+Chạy `python -B -m unittest discover -s examples -p test_doi_soat.py`. Output của bản nguồn là năm test thành công. Đề xuất một ca mới cho phiếu có mặt ở bảng nhận mà vắng ở bảng xuất. Đáp án là trả `thieu_dong` cùng mã phiếu. Giá trị `0` sẽ nhập nhằng giữa không có bằng chứng và có bằng chứng về số lượng bằng không. Một nhận xét tốt nên nêu rõ hai ý nghĩa này và chỉ ra hàm cần giữ sự phân biệt.
+
+## Tóm tắt
+
+Một review có giá trị gắn nhận xét với hành vi quan sát được. Đặt giới hạn đầu vào, quyền, thời gian và định dạng output trước khi chia việc cho nhiều phiên.
+"><a href="review-code-phong-thu.html">Một buổi review code phòng thủ</a></li><li data-content="# Từ bàn thử đến ca trực
+
+Sáng hôm sau, Mai mở hàng chờ và thấy hai bản nháp giống nhau cho G07. Cả hai đều đúng số liệu. Một yêu cầu đã được nhận hai lần sau khi giao diện mất kết nối. Nếu chỉ đo độ đúng của câu trả lời, bảng theo dõi sẽ báo hai lần thành công. Chương này đưa đơn vị đánh giá về đúng chỗ của nó: một hồ sơ có một kết quả có thể truy lại.
+
+## Context, state và bằng chứng
+
+Context là những gì một lần gọi model được nhìn thấy. State là dữ liệu ứng dụng cần giữ qua các lần gọi hoặc lần khởi động lại. Mai lưu mã hồ sơ, phiên bản bảng kê, trạng thái duyệt và mã chứng từ ở kho bền vững. Mỗi lần gọi, chương trình chỉ dựng context từ phần cần cho bước hiện tại. Khi rút ngắn lịch sử, luôn giữ mã chứng từ và cờ “đơn vị chưa xác nhận”. Mất cờ đó có thể biến một giả định thành kết luận.
+
+```text
+nhận hồ sơ → đang đọc → có nháp → chờ duyệt
+                 ↓           ↓
+             thiếu nguồn   nháp lỗi thời
+                 ↓           ↓
+             cần người     đọc bản mới
+```
+
+Mũi tên ngang mô tả luồng thường. Nhánh dọc là trạng thái có thể khôi phục. Không worker nào trong luồng này có chức năng gửi thư.
+
+Hai worker cùng nhận hồ sơ phải tranh quyền chuyển trạng thái bằng một thao tác nguyên tử. Ví dụ, cập nhật hàng chỉ khi phiên bản hiện tại vẫn là 7, tăng lên 8 và ghi sự kiện trong cùng giao dịch. Worker nhận kết quả 0 hàng cập nhật phải đọc lại. Khi có bước ghi bên ngoài, dùng mã yêu cầu ổn định và đối chiếu kết quả ở đích trước khi thử lại. Đặt giới hạn số worker toàn hệ thống và số lượt mỗi hồ sơ. Tăng song song khi chỉ có ba chứng từ sẽ nhân chi phí điều phối mà ít thay đổi thời gian chờ.
+
+## Eval và human review
+
+Dùng ba phiếu mẫu của chương thực hành. G07 phải trả +1 cùng một nguồn. G08 có số chênh bằng 0. G09 phải giữ trạng thái cần xác minh đơn vị. Chấm riêng phần số học, căn cứ, tuân thủ quyền và trạng thái cuối. Một phép cộng đúng không cứu được lần đọc sai quyền. Để tránh học thuộc ba phiếu, giữ riêng các ca thiếu dòng, mã trùng và hồ sơ vừa thay đổi sau lúc soạn. Ghi phiên bản fixture cùng mỗi kết quả.
+
+Người duyệt cần thấy hai dòng gốc, đơn vị, chứng từ đã đọc, câu nào do model đề xuất và thao tác cụ thể đang chờ. Nếu bản ghi đã đổi từ lúc soạn đến lúc duyệt, đánh dấu nháp lỗi thời rồi đối soát lại. Một nút “đồng ý” thiếu đối tượng và phiên bản không đủ để giải thích quyết định sau này.
+
+## Góc đào sâu · phát hiện công việc biến mất
+
+Có hai kiểu đêm yên ắng. Ở đêm thứ nhất mọi phiếu đều khớp. Ở đêm thứ hai bộ lập lịch không chạy. Muốn phân biệt, ghi dấu hoàn tất gồm thời điểm, số hồ sơ đã xét và số lỗi. Một lịch kiểm độc lập cảnh báo khi quá hạn vẫn thiếu dấu hoàn tất. Với mỗi run, ghi số lượt gọi tool, thời gian chờ, chi phí nếu có và nguyên nhân dừng. Chỉ lưu phần trích cần cho việc kiểm lại, đặt hạn lưu trữ theo loại dữ liệu.
+
+## Chọn một trợ lý cho review code
+
+Đối chiếu ngày 13/12/2026. Hãy chạy cùng một bài đọc diff trên cùng revision, cùng test và cùng quyền đọc. Không dùng số lượt hoàn tất của demo làm bảng xếp hạng.
+
+| Công cụ | Tình huống thử | Điều kiện, môi trường và giới hạn |
+|---|---|---|
+| Claude Code | Đọc diff và lần theo hàm đổi đơn vị | Phiên trong dự án, cấu hình tool và quyền chạy. Kiểm tra phạm vi workspace trước khi cho test. [Tài liệu](https://code.claude.com/docs/en/overview) |
+| Codex CLI | Review cục bộ, diễn giải test thất bại | Chạy ở terminal, cần kiểm tra chính sách phê duyệt và sandbox của phiên. Một lệnh test vẫn thực thi mã trong repo. [Tài liệu](https://developers.openai.com/codex/cli/) |
+| GitHub Copilot | Trao đổi về code trong ngữ cảnh GitHub | Xác định bề mặt dùng và quyền truy cập repo của tài khoản. Khi cần output máy người dùng, cung cấp kết quả test từ đúng revision. [Tài liệu](https://docs.github.com/en/copilot/concepts/copilot-surfaces/copilot-on-github) |
+| Gemini CLI | Khám phá repo từ terminal, xin giải thích một thay đổi | Kiểm tra xác thực, cấu hình sandbox và quyền cho tool ở môi trường đang chạy. Tính năng và giới hạn phụ thuộc cấu hình. [Tài liệu](https://geminicli.com/docs/) |
+
+## Checklist trước khi giao ca
+
+- Có thể chạy lại ca đúng, ca thiếu nguồn và ca bị từ chối bằng dữ liệu hư cấu.
+- Tool có schema hẹp, kiểm tra quyền trước khi đọc và giới hạn lượng dữ liệu trả về.
+- Có ngân sách thời gian, số lượt và mức song song. Có đường chuyển người khi hết ngân sách.
+- Bản nháp gắn với phiên bản nguồn. Người duyệt thấy hành động và hậu quả trước khi ký.
+- Có thể phân biệt hồ sơ xử lý lại với hồ sơ mới, phân biệt không có lỗi với job không chạy.
+
+## Lỗi thường gặp, bài tập và lời giải
+
+Một dashboard báo “3/3 hoàn tất” sau khi xử lý G07 hai lần và G09 một lần. Hãy tìm hồ sơ thiếu. Đáp án là G08. Đếm theo mã hồ sơ và phiên bản dữ liệu cho output `2/3 hồ sơ duy nhất`. Theo dõi thêm số lượt xử lý để nhìn ra công việc lặp. Thử đổi bản kê G07 sau khi người duyệt đã mở trang: lệnh chấp nhận nháp cũ phải trả trạng thái lỗi thời và giữ nguyên bản ghi mới.
+
+## Tóm tắt
+
+Chất lượng của một hệ thống agent bao gồm cả cách nó thất bại, dừng lại và giải thích điều đã làm. Chọn công cụ sau khi đã xác định được bằng chứng, giới hạn quyền và tiêu chí nghiệm thu cho công việc.
+
+# Kỷ nguyên AI assistant và bot
+
+*Mục dành cho tác giả bổ sung sau.*
+"><a href="van-hanh-va-lua-chon.html">Từ bàn thử đến ca trực</a></li></ol><h2>Mã thực hành</h2><p><a href="doi_soat.py" download>Đối soát CSV</a> · <a href="test_doi_soat.py" download>Test đối soát</a> · <a href="ban_nhap.py" download>Kho bản nháp</a> · <a href="test_ban_nhap.py" download>Test bản nháp</a></p><p>Bản tiếng Anh trong kho nguồn thuộc lần biên soạn trước.</p></body></html>

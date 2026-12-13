@@ -1,0 +1,24 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Một buổi review code phòng thủ</title><link rel="stylesheet" href="book.css"><body><nav><a href="index.html">Mục lục</a><a class="pdf" href="phat-trien-agent-voi-claude.pdf">Tải PDF</a></nav><article id="review-code-phong-thu"><h1>Một buổi review code phòng thủ</h1>
+<p>Mai gửi cho Hà một thay đổi nhỏ: “Bỏ bước kiểm đơn vị để xử lý CSV nhanh hơn.” Diff có ít dòng và mọi test cũ của nhóm đều dùng kiện. Trong chương này bạn sẽ giao một nhiệm vụ review có giới hạn, kiểm nhận xét bằng fixture và thiết kế điều phối khi có hai người đọc độc lập.</p>
+<h2>Hợp đồng của người review</h2>
+<p>Đầu vào là revision cụ thể, phần diff của hàm đối soát và test offline đi kèm. Đầu ra cần tên hàm, điều kiện gây sai, dữ liệu hư cấu tái hiện và kết quả mong đợi. Phiên chỉ được đọc. Chạy bộ test đã biết có thể được giao cho một tiến trình riêng trong môi trường thử giới hạn tài nguyên. Khi tiếp nhận repo bên ngoài, bản thân việc chạy test là thực thi code, vì vậy người vận hành phải biết code nào sẽ chạy và thư mục nào tiến trình đó được ghi.</p>
+<p>Cho đoạn sửa giả định:</p>
+<pre><code class="language-diff">-        elif a[key][0] != b[key][0]:
+-            yield key, &quot;can_xac_minh_don_vi&quot;
+         else:
+             yield key, format(a[key][1] - b[key][1], &quot;+d&quot;)
+</code></pre>
+<p>Hà không cần phỏng đoán hiệu năng. Hai hàng <code>G09,kien,1</code> và <code>G09,thung,1</code> đủ để đọc ra hậu quả. Sau thay đổi, nhánh cuối trả <code>+0</code>, làm phiếu biến mất khỏi hàng cần xác minh. Với code đang giữ trong sách, kết quả thực là <code>can_xac_minh_don_vi</code>. Đây là nhận xét có thể kiểm lại trong <code>test_bang</code>. Câu “thay đổi có thể không an toàn” chưa cho tác giả biết sửa chỗ nào.</p>
+<h2>Tách hai nhiệm vụ</h2>
+<figure><img src="review-code-phong-thu.svg" alt="Hai nhiệm vụ review độc lập"><figcaption>Hai nhiệm vụ review độc lập</figcaption></figure>
+
+<p><em>Hai nhánh độc lập có thể đọc song song. Mũi tên hội tụ chỉ bước kiểm chứng bằng chứng chung. Kết luận hợp nhất cần do một đầu mối chịu trách nhiệm.</em></p>
+<p>Nếu hai bên trùng nhận xét về G09, chỉ giữ một phát hiện kèm hai căn cứ. Nếu bên đọc diff lo về tốc độ còn bên đọc test chỉ tìm lỗi đúng sai, không được lấy số phiếu đa số để kết luận về tốc độ. Muốn đo hiệu năng cần bài đo đại diện với cùng dữ liệu và môi trường. Đề bài này chỉ yêu cầu review tính đúng đắn.</p>
+<h2>Góc đào sâu · ngân sách điều phối</h2>
+<p>Giả sử yêu cầu có hạn 30 giây và có hai slot xử lý. Mỗi nhánh có deadline 10 giây, dành phần còn lại cho ghép và duyệt. Khi một nhánh chậm, yêu cầu chính có thể trả nhận xét có căn cứ đã nhận cùng cờ “thiếu kết quả kiểm test”. Nếu coi nhánh im lặng là thành công, vận hành sẽ mất khả năng nhận ra bộ kiểm thử đang hỏng. Nếu một task chỉ cần một fixture và một hàm ngắn, chi phí tạo hai context riêng thường lớn hơn giá trị chia nhỏ.</p>
+<h2>Lỗi thường gặp</h2>
+<p>Để hai subagent cùng sửa file sẽ khiến thao tác sau ghi đè thao tác trước. Bài này chỉ yêu cầu nhận xét, vì vậy hai bên trả kết quả có cấu trúc và một người sở hữu quyết định sửa. Lỗi khác là ghi “test đã chạy” khi chỉ đọc mã test. Phân biệt ba mức bằng chứng: đọc diff, dự đoán output và thực thi test có ghi exit code.</p>
+<h2>Bài tập và lời giải</h2>
+<p>Chạy <code>python -B -m unittest discover -s examples -p test_doi_soat.py</code>. Output của bản nguồn là năm test thành công. Đề xuất một ca mới cho phiếu có mặt ở bảng nhận mà vắng ở bảng xuất. Đáp án là trả <code>thieu_dong</code> cùng mã phiếu. Giá trị <code>0</code> sẽ nhập nhằng giữa không có bằng chứng và có bằng chứng về số lượng bằng không. Một nhận xét tốt nên nêu rõ hai ý nghĩa này và chỉ ra hàm cần giữ sự phân biệt.</p>
+<h2>Tóm tắt</h2>
+<p>Một review có giá trị gắn nhận xét với hành vi quan sát được. Đặt giới hạn đầu vào, quyền, thời gian và định dạng output trước khi chia việc cho nhiều phiên.</p></article><nav><a href="tu-quan-sat-den-ban-nhap.html">Chương trước</a> <a href="van-hanh-va-lua-chon.html">Chương sau</a></nav></body></html>
