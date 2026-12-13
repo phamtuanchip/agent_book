@@ -16,6 +16,9 @@ Every sample here runs, and every module has tests that run offline (no API key,
 | `agents/` | 3 | Four starter subagents (reviewer, test-runner, doc-writer, researcher) for `.claude/agents/` |
 | `skills/release-notes/` | 5 | A skill with a bundled script (`${CLAUDE_SKILL_DIR}`) that groups commits since the last tag |
 | `mcp_server/` | 6 | A read-only stdio MCP server over the watchtower (needs `pip install mcp`) |
+| `examples/judge.py` | 12 | A model judge with a rubric that fails closed, plus calibration (accuracy, Cohen's kappa) against labelled items |
+| `examples/cost_ab.py` | 10 | Measures "read less": the same question on a full CI log vs an excerpt, via the `claude` CLI |
+| `nightly/` | 10, 13 | A nightly job end to end: lock, budget, fixer agent on a fresh clone, branch, optional draft PR, one notification |
 | `tests/` | all | `python -m unittest discover -s code/tests` |
 
 ## The dashboard (Chapter 16)

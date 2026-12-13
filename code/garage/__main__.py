@@ -20,7 +20,7 @@ HERE = Path(__file__).parent
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="garage")
-    parser.add_argument("command", choices=["agents", "run"])
+    parser.add_argument("command", choices=["agents", "run", "report"])
     parser.add_argument("prompt", nargs="?", default="")
     parser.add_argument("--tenant", default="demo")
     parser.add_argument("--agent", default="reader")
@@ -38,6 +38,12 @@ def main() -> None:
         return
 
     ledger = Ledger(args.db)
+    if args.command == "report":  # chapter 10: cost per job, by agent and day
+        print(f"{'day':10} {'agent':10} {'jobs':>4} {'failed':>6} {'total $':>9} {'mean $':>8}")
+        for r in ledger.cost_report():
+            print(f"{r['day']:10} {r['agent']:10} {r['jobs']:>4} {r['failed']:>6} "
+                  f"{r['cost_usd']:>9.4f} {r['mean_cost_usd']:>8.4f}")
+        return
     runner = ScriptedRunner([{"tool_name": "Read", "tool_input": {"file_path": "README.md"}}]) \
         if args.fake else ClaudeSDKRunner()
     workspace = GitWorkspace(args.repo) if args.repo else None

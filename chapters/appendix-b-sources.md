@@ -88,6 +88,10 @@ bằng tiếng Anh.
 - GitHub Actions: https://code.claude.com/docs/en/github-actions
 - Giấy phép, điều khoản và thương hiệu của Agent SDK: xem mục "License and terms" và "Branding guidelines" trong
   https://code.claude.com/docs/en/agent-sdk/overview · Commercial Terms: https://www.anthropic.com/legal/commercial-terms
+- GitHub REST, tạo pull request (trường `draft`, giới hạn theo gói): https://docs.github.com/en/rest/pulls/pulls
+- Slack, gửi tin bằng incoming webhook (`{"text": ...}`): https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks/
+- GitHub Actions, sự kiện `schedule`: https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows
+- crontab(5): https://man7.org/linux/man-pages/man5/crontab.5.html
 
 ## Xây nền tảng (chương 18-19)
 

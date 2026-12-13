@@ -97,3 +97,19 @@ class Ledger:
     @locked
     def jobs(self) -> list[tuple[str, str, str, str]]:
         return list(self.db.execute("SELECT id, tenant, agent, status FROM jobs ORDER BY created"))
+
+    @locked
+    def cost_report(self, since: float = 0.0) -> list[dict]:
+        """Chapter 10's dashboard tile: per day and agent, how many jobs, how many failed, total and mean cost.
+
+        Days are UTC. Jobs without a spend row (crashed before the runner returned) count with cost 0, so a
+        failure that cost nothing still shows up as a failure."""
+        rows = self.db.execute(
+            """SELECT date(j.created, 'unixepoch') AS day, j.agent, COUNT(*),
+                      SUM(j.status NOT IN ('succeeded', 'needs_approval', 'merged')),
+                      COALESCE(SUM(s.cost_usd), 0), COALESCE(AVG(s.cost_usd), 0)
+               FROM jobs j LEFT JOIN spend s ON s.job_id = j.id
+               WHERE j.created >= ? AND j.status NOT IN ('queued', 'running')
+               GROUP BY day, j.agent ORDER BY day, j.agent""", (since,)).fetchall()
+        keys = ("day", "agent", "jobs", "failed", "cost_usd", "mean_cost_usd")
+        return [dict(zip(keys, row)) for row in rows]

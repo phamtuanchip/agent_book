@@ -47,20 +47,68 @@ Cái được miễn phí trước, cái phải đánh đổi sau:
 Hai lưu ý từ hướng dẫn chính thức: hãy thử model mạnh hơn với **effort thấp hơn** trước khi dựng một chuỗi nhiều
 model, vì một model thì giữ một cache; và chỉnh effort **theo từng tuyến việc**, đo trên việc thật, thay vì chỉnh chung.
 
-## Ví dụ trước/sau
+## Ví dụ trước/sau, đo thật
 
-Một agent chạy hằng đêm "tóm tắt các lỗi CI hôm qua", đo trên 20 đêm (số liệu minh họa):
+Việc: "liệt kê các test hỏng trong log CI". Log giả lập 900 dòng (≈ 88 KB) có 3 test hỏng. Hai cách hỏi:
 
-| | Trước | Sau |
-|---|---|---|
-| Đọc gì | Toàn bộ log CI (≈ 40.000 token mỗi log) | Đoạn trích `grep -B5 -A20 FAILED` (≈ 3.000) |
-| Effort | mặc định | `low` |
-| Số lượt mỗi lần chạy | 18 | 7 |
-| Token đầu vào mỗi lần chạy | ≈ 600.000 | ≈ 60.000 |
-| Chất lượng (người chấm, 1-5) | 4,1 | 4,0 |
+- **Trước**: agent tự đọc cả `ci.log`.
+- **Sau**: đưa cho agent đoạn trích chỉ gồm dòng `FAILED` và stack trace (≈ 1 KB). Đoạn trích được cắt bằng code, không
+  bằng model: `grep` không tốn token.
 
-Phần tiết kiệm đến từ việc **đọc ít hơn**, không phải từ model rẻ hơn. Hãy đo chất lượng song song với chi phí (chương
+Chạy bằng [`code/examples/cost_ab.py`](https://github.com/phamtuanchip/agent_book/tree/main/code/examples/cost_ab.py)
+(Claude Code CLI, model `haiku`, chỉ có công cụ `Read`), ba lần mỗi cách, ngày 2026-12-13:
+
+| Lần | Cách | Lượt | Token đầu vào (gồm cache) | Token đầu ra | Chi phí | Tìm đủ lỗi |
+|---|---|---|---|---|---|---|
+| 1 | Trước | 5 | 115.859 | 777 | $0,0117 | 3/3 |
+| 1 | Sau | 2 | 11.522 | 274 | $0,0008 | 3/3 |
+| 2 | Trước | 4 | 87.562 | 755 | $0,0064 | 3/3 |
+| 2 | Sau | 2 | 11.681 | 450 | $0,0008 | 3/3 |
+| 3 | Trước | 4 | 87.581 | 723 | $0,0064 | 3/3 |
+| 3 | Sau | 2 | 11.522 | 299 | $0,0003 | 3/3 |
+
+Đọc bảng:
+
+- Token đầu vào giảm khoảng **8 lần**, chi phí giảm **8 đến 20 lần**; chất lượng (tìm đủ 3 lỗi) không đổi.
+- Khoảng 11.000 token của cách "sau" gần như toàn là phần cố định: system prompt và định nghĩa công cụ. Đó là "trọng
+  lượng xe" mà mọi chuyến đều phải chở; muốn giảm tiếp thì phải bớt công cụ, không phải bớt dữ liệu.
+- Lần 1 "trước" tốn gấp đôi lần 2 và 3 vì model đọc file theo nhiều lượt hơn: **cùng một việc, chi phí dao động**. Một
+  lần đo không đủ; hãy chạy vài lần và nhìn khoảng.
+- Phép đo này nhỏ (một loại log, một model, ba lần). Nó chứng minh cách đo, không chứng minh con số cho hệ thống của
+  bạn. Hãy chạy lại với log thật của bạn.
+
+Phần tiết kiệm đến từ việc **đọc ít hơn**, không phải từ model rẻ hơn. Hãy luôn đo chất lượng cạnh chi phí (chương
 12), nếu không bạn sẽ "tiết kiệm" bằng cách làm ra sản phẩm tệ hơn.
+
+## Ô "chi phí mỗi việc" trên dashboard
+
+Con số đáng nhìn mỗi sáng không phải "tổng tiền tháng này" mà là **chi phí mỗi việc, theo loại agent, theo ngày**: nó
+cho biết một loại việc bỗng đắt lên (prompt mới làm vỡ cache, model đổi, agent đọc nhiều hơn). Trong `garage`, mỗi job
+đã có một dòng trong bảng `spend`, nên ô này chỉ là một câu SQL (`Ledger.cost_report`):
+
+```sql
+SELECT date(j.created, 'unixepoch') AS day, j.agent, COUNT(*),
+       SUM(j.status NOT IN ('succeeded', 'needs_approval', 'merged')),   -- số job hỏng
+       COALESCE(SUM(s.cost_usd), 0), COALESCE(AVG(s.cost_usd), 0)
+FROM jobs j LEFT JOIN spend s ON s.job_id = j.id
+WHERE j.status NOT IN ('queued', 'running')
+GROUP BY day, j.agent ORDER BY day, j.agent;
+```
+
+```console
+$ python -m garage report --db nightly.sqlite3
+day        agent      jobs failed   total $   mean $
+2026-12-13 fixer         1      0    0.0422   0.0422
+```
+
+(Đó là job hằng đêm chạy thật ở chương 13.) Hai chi tiết thiết kế:
+
+- Job hỏng vẫn được đếm, kể cả khi không có dòng chi phí: một việc thất bại mà rẻ vẫn là thất bại, và "chi phí mỗi việc
+  thành công" mới là con số thật (tổng tiền chia cho số việc xong).
+- Job đang chạy không được đếm, để ô không nhảy lên xuống giữa chừng.
+
+Nếu bạn dùng OpenTelemetry (chương 9) thay vì sổ của nền tảng, cùng ô này lấy từ sự kiện `api_request` (có `cost_usd`),
+gom theo `session.id` rồi theo loại agent.
 
 ## Ngân sách trên một nền tảng
 
@@ -90,5 +138,5 @@ Việc kiểm tra ngân sách của SDK diễn ra sau mỗi phản hồi của m
 - **Đổi ba đòn bẩy cùng lúc**, nên không biết cái nào giúp, cái nào hại.
 
 ## Cần viết
-- Một ô trên dashboard chi phí: chi phí mỗi việc theo loại agent, theo ngày.
-- Số đo thật cho ví dụ trước/sau từ một lần chạy thật.
+- Cùng phép đo trước/sau với một model lớn hơn và log thật (có thông tin nhạy cảm đã được che).
+- Cảnh báo khi chi phí trung bình mỗi việc của một agent tăng quá 2 lần so với tuần trước.

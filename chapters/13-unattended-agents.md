@@ -57,6 +57,98 @@ Xếp hành động theo mức độ tệ của sai lầm và khả năng hoàn 
 | Merge, deploy, thay đổi hạ tầng | **Không**: người duyệt (chương 14) |
 | Gửi e-mail hay tin nhắn cho người khác, tiêu tiền, xóa dữ liệu | **Không** |
 
+## Một job hằng đêm, từ đầu đến cuối
+
+Ví von: một xe dịch vụ tự chạy ban đêm. Nó cần **một lịch** (giờ xuất phát), **một bình xăng có giới hạn** (ngân sách),
+**một làn riêng** (nhánh riêng, không bao giờ chạy thẳng vào `main`), **một bãi đỗ chờ kiểm tra** (PR nháp) và **một tin
+nhắn buổi sáng** (thông báo). Code đầy đủ ở
+[`code/nightly/nightly.py`](https://github.com/phamtuanchip/agent_book/tree/main/code/nightly/nightly.py), dựng trên
+nền tảng `garage` của chương 19:
+
+```text
+cron 02:17 ─▶ nightly.py ─▶ khóa (lock file) ─▶ kiểm ngân sách ─▶ agent fixer trên bản clone mới
+                                   │                    │                        │
+                                   │ đang có lần khác   │ hết tiền                │ có thay đổi
+                                   ▼                    ▼                        ▼
+                             thoát, báo lỗi      "SKIPPED", không chạy    commit lên nhánh garage/<job>
+                                                                                 │
+                                                       PR nháp (nếu có token) ◀──┘
+                                                                                 │
+                                                              một tin nhắn: trạng thái, chi phí, link
+```
+
+Từng bước và lý do:
+
+| Bước | Trong code | Vì sao |
+|---|---|---|
+| Lịch | ở ngoài script: cron, systemd timer, `on: schedule` của GitHub Actions | Script chạy một lần rồi thoát; lịch là việc của hệ điều hành |
+| Khóa | `Lock`: file `.lock`, coi là cũ sau 6 giờ | Một đêm chạy chậm không được gặp đêm sau trên cùng repo |
+| Ngân sách | `Dispatcher.submit` ném `BudgetExceeded` | Hết xăng thì **báo** "SKIPPED", không lặng lẽ bỏ qua |
+| Làn riêng | `GitWorkspace`: clone mới, nhánh `garage/<job>` | Agent không bao giờ chạm `main` |
+| Giới hạn thời gian | `--timeout`, `asyncio.wait_for` | Xe kẹt giữa đường vẫn phải dừng |
+| PR nháp | `POST /repos/{owner}/{repo}/pulls` với `"draft": true` ([GitHub REST](https://docs.github.com/en/rest/pulls/pulls)) | Nháp = "chưa được merge"; người duyệt mới chuyển nó sang sẵn sàng |
+| Thông báo | `POST {"text": ...}` tới webhook ([Slack incoming webhooks](https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks/)) | Một tin, ngắn: trạng thái, chi phí, link. **Không** dán toàn bộ đầu ra của agent |
+
+Lịch bằng cron (chọn phút lẻ để tránh giờ tròn đông đúc; xem [crontab(5)](https://man7.org/linux/man-pages/man5/crontab.5.html)):
+
+```cron
+17 2 * * *  cd /srv/agent_book/code && python -m nightly.nightly --repo git@example.com:team/app.git --budget 20 --github team/app >> /var/log/nightly.log 2>&1
+```
+
+Hoặc bằng GitHub Actions ([sự kiện `schedule`](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)):
+
+```yaml
+on:
+  schedule:
+    - cron: "17 19 * * *"      # UTC: 02:17 giờ Việt Nam
+jobs:
+  nightly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install claude-agent-sdk && cd code && python -m nightly.nightly --repo "$GITHUB_WORKSPACE" --github "$GITHUB_REPOSITORY"
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NIGHTLY_WEBHOOK_URL: ${{ secrets.NIGHTLY_WEBHOOK_URL }}
+```
+
+Trên Actions, mỗi lần chạy là một máy mới, nên file SQLite giữ ngân sách mất sau mỗi lần; muốn ngân sách theo tháng thì
+đặt sổ ở chỗ lâu dài, hoặc dùng giới hạn chi tiêu trong Console. Workflow này chưa được chạy thử trong lúc viết sách.
+
+**Chạy thật** (2026-12-13) trên một repo nhỏ có một test hỏng (`mean()` chia cho `len(xs) + 1`), không có token GitHub
+và không có webhook, nên tin nhắn in ra màn hình:
+
+```console
+$ python -m nightly.nightly --repo /tmp/demo/remote.git --budget 5 --db nightly.sqlite3 --timeout 600
+[nightly] REVIEW: job b571dc3a (fixer)
+cost $0.0422, 5 turns; spent $0.04 of $5.00
+branch garage/b571dc3afecb (no PR opened)
+agent says: - `calc.py`
+```
+
+Mười giây, chưa tới năm xu. Nhánh `garage/b571dc3afecb` có đúng một thay đổi:
+
+```diff
+ def mean(xs):
+-    return sum(xs) / (len(xs) + 1)
++    return sum(xs) / len(xs)
+```
+
+Job ở trạng thái `needs_approval`: một người vẫn phải xem và merge (chương 14). Phần PR nháp, webhook, hết ngân sách và
+khóa chồng chéo được kiểm bằng test offline (`tests/test_nightly.py`, HTTP giả). Chi phí của đêm này hiện ngay trên ô
+"chi phí mỗi việc" ở chương 10.
+
+Những gì ví dụ này **chưa** làm, và bạn nên thêm trước khi tin nó:
+
+- **Báo cả khi không chạy.** Cron hỏng thì không có tin nhắn nào, và im lặng trông giống "mọi thứ ổn". Cho một job khác
+  (hoặc `watchtower alerts`, chương 16) kiểm "lần chạy gần nhất có quá 26 giờ không".
+- **Giới hạn số PR mở.** Nếu không ai duyệt, mỗi đêm thêm một PR nháp; hãy bỏ qua khi PR của đêm trước chưa đóng.
+- **PR nháp không phải lúc nào cũng có:** GitHub chỉ cho tạo PR nháp ở repo công khai với gói Free, hoặc cả repo riêng
+  với gói Team/Enterprise Cloud ([tài liệu](https://docs.github.com/en/rest/pulls/pulls)). Nếu không được, mở PR thường
+  kèm nhãn "do-not-merge".
+
 ## Lựa chọn
 
 ```text
@@ -75,4 +167,5 @@ Không muốn host gì cả?                      → Managed Agents (kiểm tra
 - **Những lần duyệt không ai thấy**: agent chờ đầu vào lúc 3 giờ sáng là agent bị treo (chương 11).
 
 ## Cần viết
-- Một job hằng đêm từ đầu đến cuối: lịch → agent → PR nháp → thông báo, kèm ngân sách.
+- Kiểm "job hằng đêm đã không chạy" (heartbeat) bằng code, có test.
+- Chạy job hằng đêm thật với PR nháp trên một repo GitHub thử nghiệm.
