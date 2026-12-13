@@ -129,6 +129,44 @@ Luật cho các hợp đồng này:
 
 Bộ điều phối chọn runner theo đặc tả agent (một trường `runner`) hoặc theo tenant (luật về nơi lưu dữ liệu).
 
+### Khoang thứ hai: `ManagedAgentsRunner`
+
+[`code/garage/managed_runner.py`](../code/garage/managed_runner.py) cài đặt cùng hợp đồng `Runner` trên Claude
+Managed Agents (**beta**). Các lời gọi được chép từ
+[quickstart chính thức](https://platform.claude.com/docs/en/managed-agents/quickstart):
+`client.beta.agents.create` (một lần cho mỗi đặc tả), `client.beta.environments.create` (một lần),
+`client.beta.sessions.create` (một lần cho mỗi job), rồi mở `client.beta.sessions.events.stream`, gửi
+`user.message` và đọc sự kiện tới `session.status_idle`. Danh sách công cụ của đặc tả được dịch sang bộ công cụ của
+Managed Agents theo [trang Tools](https://platform.claude.com/docs/en/managed-agents/tools): tắt tất cả
+(`default_config: {enabled: false}`), rồi chỉ bật đúng các công cụ đặc tả cho phép (`Read` → `read`, `Bash` → `bash`…).
+Công cụ không có tương đương thì báo lỗi ngay, thay vì âm thầm cấp nhiều quyền hơn.
+
+Viết runner thứ hai làm lộ ra những chỗ hai khoang **không** giống nhau, và đó là bài học chính:
+
+| Khía cạnh | `ClaudeSDKRunner` | `ManagedAgentsRunner` |
+|---|---|---|
+| Nơi agent chạy | Container của bạn, trong `workdir` | Sandbox trên cloud của Anthropic; file vào ra qua API |
+| Hook chính sách `PreToolUse` | Chạy trong tiến trình của bạn | Không chạy; dùng giới hạn mạng của environment và permission policies |
+| Chi phí mỗi job | `total_cost_usd` trong kết quả | Không có trong luồng sự kiện; lấy từ báo cáo usage |
+| Trạng thái | Bản ghi trên đĩa (hoặc `SessionStore`) | Session lưu phía hãng cho tới khi xóa |
+
+Runner được test với một client giả có đúng hình dạng các lời gọi trong quickstart
+([`code/tests/test_managed_runner.py`](../code/tests/test_managed_runner.py)); nó chưa được chạy thật trong lần biên
+soạn này vì không có API key.
+
+### Phác thảo: runner cho hãng thứ hai
+
+Một runner cho hãng khác (ví dụ OpenAI Agents SDK hay một harness mã nguồn mở, [chương 17](17-ecosystem-comparison.md))
+cần trả lời đúng bốn câu hỏi mà bảng trên đã trả lời cho Managed Agents:
+
+1. **Công cụ**: đặc tả nói `Read, Grep, Bash`; hãng đó gọi chúng là gì, và công cụ nào không có tương đương?
+2. **Quyền và chính sách**: hook trước khi gọi công cụ có không? Nếu không, chặn ở đâu (sandbox, proxy mạng)?
+3. **Giới hạn**: tương đương của `max_turns`, `max_budget_usd`, timeout là gì?
+4. **Sự kiện và chi phí**: luồng sự kiện nào ánh xạ sang `tool.called`, `tool.blocked`, `job.finished`; chi phí lấy ở đâu?
+
+Viết câu trả lời thành một bảng như trên **trước khi** viết code, và một test với client giả như `FakeClient`. Phần còn
+lại của nền tảng không đổi.
+
 ## Các mẫu session (từ hướng dẫn hosting của SDK)
 
 Agent SDK chạy một tiến trình con `claude` cho mỗi session, sở hữu một shell, một thư mục làm việc và các file bản ghi.
@@ -176,6 +214,36 @@ Phần này mô tả hành vi theo thời gian; hai sơ đồ ở trên mô tả
    artifact (nhánh, báo cáo).
 6. Gateway thông báo cho người dùng; mọi việc không đảo ngược được (merge) chờ người dùng duyệt (chương 14).
 
+### Sơ đồ tuần tự
+
+Đúng các bước trên, theo code của nền tảng mẫu (`garage`: gateway, dispatcher, workspace, runner, ledger):
+
+```text
+Người dùng   Identity proxy   Gateway        Dispatcher       Workspace(git)    Runner / harness     Ledger
+    │ POST /jobs   │              │               │                 │                  │                │
+    │─────────────▶│ ký JWT       │               │                 │                  │                │
+    │              │─────────────▶│ kiểm JWT,     │                 │                  │                │
+    │              │              │ tenant=claim  │                 │                  │                │
+    │              │              │──submit──────▶│ ngân sách:      │                  │                │
+    │              │              │               │ đã tiêu+giữ chỗ │                  │                │
+    │              │              │               │────────────────────────────────────────────────────▶│ job.queued
+    │◀────────202 {id}────────────│               │                 │                  │                │
+    │              │              │               │──prepare───────▶│ clone, nhánh     │                │
+    │              │              │               │                 │ garage/<job>     │                │
+    │              │              │               │──run (wait_for timeout)───────────▶│ vòng lặp agent │
+    │              │              │               │                 │                  │──tool.called──▶│
+    │              │              │               │◀──────────RunResult (text, cost, turns)│            │
+    │              │              │               │──finish────────▶│ commit, push     │                │
+    │              │              │               │────────────────────────────────────────────────────▶│ approval.requested
+    │ GET /jobs/{id} ─────────────▶ needs_approval│                 │                  │                │
+    │ (người khác) POST /approve ─▶ vai trò approver, khác người gửi │                  │                │
+    │              │              │──merge───────────────────────▶ │ merge vào main   │                │
+    │              │              │────────────────────────────────────────────────────────────────────▶│ approval.granted, job.merged
+```
+
+Mỗi mũi tên vào cột **Ledger** là một dòng chỉ ghi thêm; đọc lại cột đó là đọc lại toàn bộ câu chuyện của job. Mỗi
+bước có test trong [`code/tests/test_garage_exercises.py`](../code/tests/test_garage_exercises.py).
+
 ## Mua hay tự xây, theo từng thành phần
 
 | Thành phần | Thường mua/dùng sẵn | Thường tự xây |
@@ -211,6 +279,5 @@ Hãy viết nó khi mọi thứ còn đang tốt:
 - **Giả làm hãng sản xuất**: luật về thương hiệu và đăng nhập vẫn áp dụng (chương 2).
 
 ## Cần viết
-- Sơ đồ tuần tự (sequence diagram) cho một job từ đầu đến cuối.
-- Bộ chuyển đổi `ManagedAgentsRunner`, theo quickstart chính thức, cài đặt cùng hợp đồng `Runner`.
-- Phác thảo bộ chuyển đổi cho hãng thứ hai, ánh xạ công cụ, quyền và hook.
+- Chạy thật `ManagedAgentsRunner` với API key, ghi lại sự kiện và chi phí.
+- Một runner thật cho hãng thứ hai, theo phác thảo ở trên.

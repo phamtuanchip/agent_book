@@ -122,6 +122,25 @@ Hai lớp kiểm soát rất dễ nhầm ([custom tools](https://code.claude.com
 Liệt kê một công cụ trong `allowed_tools` không loại bỏ các công cụ khác; nó chỉ duyệt trước. Muốn agent thật sự chỉ
 đọc, hãy giới hạn `tools` *và* chọn chế độ quyền từ chối mọi thứ cần hỏi.
 
+### Chạy thật: agent đầu tiên
+
+[`code/examples/sdk_first_agent.py`](../code/examples/sdk_first_agent.py) là một agent chỉ đọc (`Read`, `Glob`,
+`Grep`, `permission_mode="dontAsk"`, `max_turns=15`, `max_budget_usd=0.50`, `effort="low"`). Kết quả thật khi viết
+sách, hỏi về chính repo này:
+
+```text
+$ python code/examples/sdk_first_agent.py "Summarize what this repository is about in 3 sentences"
+  [tool] Read {'file_path': '/home/user/agent_book/README.md', 'limit': 40}
+  [text] This repository is "Claude Agent Development" (*Phát triển Agent với Claude*), a public, hands-on book ...
+result: success, turns: 2
+...
+cost: $0.0622
+```
+
+Hai lượt: lượt 1 model gọi `Read` (chỉ 40 dòng đầu, vì nó tự chọn `limit`), lượt 2 trả lời. Toàn bộ vòng lặp ở
+[chương 1](01-the-agent-loop.md) (gửi, gọi tool, gửi lại kết quả, trả lời) do SDK lo. Đây là một lần chạy thử cá nhân;
+sản phẩm bạn xây cho người khác phải dùng xác thực bằng API key như mục dưới.
+
 ### Xác thực, giấy phép và thương hiệu
 
 - Dùng xác thực bằng API key (hoặc của nhà cung cấp cloud) cho mọi thứ bạn xây trên SDK. Trang tổng quan nói rằng,

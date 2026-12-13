@@ -32,7 +32,7 @@ class Job:
     tenant: str
     agent: str
     prompt: str
-    status: str = "queued"  # queued -> running -> succeeded | failed | refused
+    status: str = "queued"  # queued -> running -> succeeded | failed | timed_out | needs_approval -> merged
 
 
 @dataclass

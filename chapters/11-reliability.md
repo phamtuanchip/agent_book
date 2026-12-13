@@ -43,6 +43,15 @@ lưu riêng (volume, đồng bộ object store).
 options = ClaudeAgentOptions(resume=session_id, session_store=my_store)   # chạy tiếp trên máy bất kỳ
 ```
 
+Nền tảng mẫu có một `SessionStore` trên SQLite: [`code/garage/session_store.py`](../code/garage/session_store.py).
+Nó cài đặt hai phương thức bắt buộc (`append`, `load`) và bốn phương thức tùy chọn (`list_sessions`,
+`list_session_summaries`, `delete` có xóa dây chuyền, `list_subkeys` cho bản ghi của subagent), và **qua bộ test tương
+thích (conformance suite) do chính Agent SDK cung cấp** (`claude_agent_sdk.testing.run_session_store_conformance`,
+[`code/tests/test_session_store.py`](../code/tests/test_session_store.py)). Để chắc bộ test thật sự kiểm tra, một bản
+cố tình hỏng (trả bản ghi theo thứ tự ngược) đã được chạy thử và bị bộ test bắt lỗi. Đổi SQLite sang cơ sở dữ liệu bạn
+đang dùng thì giữ nguyên hình dạng: bản ghi theo thứ tự, khóa theo dự án, session và subpath, và một dòng tóm tắt được
+cập nhật khi `append`.
+
 Hãy để ý các system message `mirror_error`: khi không ghi được một lô vào kho, SDK bỏ lô đó và chạy tiếp.
 
 Khi một lần chạy kết thúc vì chạm giới hạn (`error_max_turns`), kết quả vẫn mang `session_id`: hãy tiếp tục với giới
@@ -61,6 +70,10 @@ hạn cao hơn thay vì bắt đầu lại.
 Trong [`code/garage/dispatcher.py`](../code/garage/dispatcher.py), runner bị sập sẽ đánh dấu job `failed` và ghi lại
 lỗi; bản thân bộ điều phối vẫn chạy tiếp. Đó là mức tối thiểu. Chỉ thêm thử lại tự động cho các agent bạn đã đánh dấu
 là lũy đẳng.
+
+Trong nền tảng mẫu, timeout theo đồng hồ treo tường là một tham số của bộ điều phối: `Dispatcher(job_timeout_s=...)`
+bọc lần chạy trong `asyncio.wait_for`; hết giờ thì job thành `timed_out` và sổ cái có `job.timeout`
+([chương 19](19-build-a-minimal-platform.md), bài tập 2, có test).
 
 ## Phát hiện agent bị kẹt
 
@@ -106,4 +119,4 @@ tương tự cho mọi thứ đã commit. Hãy ưu tiên git: nó được chia 
 - **Không ghim model**, để nó thay đổi dưới chân một agent đang chạy tốt.
 
 ## Cần viết
-- Một ví dụ `SessionStore` dùng SQLite hoặc object store, kèm các test tương thích từ tài liệu.
+- Chạy thật: tiếp tục một session trên một máy khác từ `SQLiteSessionStore`.

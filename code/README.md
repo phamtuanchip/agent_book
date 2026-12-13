@@ -9,7 +9,7 @@ Every sample here runs, and every module has tests that run offline (no API key,
 | `hooks/observe.py` | 8, 9 | A zero-token observer hook for Claude Code: one JSON line per event |
 | `hooks/guard_bash.py` | 7, 8 | A PreToolUse hook that blocks a few dangerous shell commands (exit code 2) |
 | `hooks/settings.example.json` | 8 | How to register both hooks in `.claude/settings.json` |
-| `garage/` | 18, 19 | A minimal, vendor-independent agent platform: catalogue, dispatcher, policy, ledger, runners |
+| `garage/` | 14, 18, 19 | A minimal, vendor-independent agent platform: catalogue, dispatcher (budget reservation, timeout), policy, ledger, runners (Agent SDK, Managed Agents), git workspace, HTTP gateway with four-eyes approval, SQLite SessionStore |
 | `watchtower/` | 9, 10, 16 | Read-only dashboard: token usage from transcripts, Live Map of sessions and subagents from hook events, a local web page, SQLite history |
 | `admin/` | 7, 15 | A guarded admin service: JWT checked at the origin, e-mail allowlist, Origin + CSRF, kill switch, allowlisted actions, audit log |
 | `otel/` | 9, 16 | A local OpenTelemetry Collector (Docker Compose) writing Claude Code telemetry to JSON files; `data/` is git-ignored |

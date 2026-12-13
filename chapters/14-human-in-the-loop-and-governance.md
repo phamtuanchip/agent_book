@@ -64,6 +64,25 @@ CHÍNH SÁCH AGENT: <nhóm>                            người phụ trách: <t
 10. Review           Chính sách này và danh mục agent được review mỗi <N> tháng.
 ```
 
+## Một quy trình duyệt chạy được: nháp → duyệt → merge
+
+Nền tảng mẫu ở [chương 19](19-build-a-minimal-platform.md) có một quy trình duyệt hoàn chỉnh, có test
+([`code/tests/test_garage_exercises.py`](../code/tests/test_garage_exercises.py)):
+
+| Bước | Ai | Hệ thống làm gì | Dấu vết trong sổ cái |
+|---|---|---|---|
+| 1. Gửi việc | Thành viên (`role: member`) | `POST /jobs`; tenant lấy từ token, không từ body | `job.queued`, `job.submitted_by {sub}` |
+| 2. Agent làm | Agent `fixer` | Làm trên nhánh `garage/<job>` trong bản clone riêng | `workspace.prepared`, `tool.called`… |
+| 3. Nháp | Hệ thống | Commit và push nhánh; job chuyển `needs_approval` | `workspace.saved {branch, commit}`, `approval.requested` |
+| 4. Duyệt | Người khác, `role: approver` | `POST /jobs/{id}/approve`; người gửi tự duyệt bị từ chối (403) | `approval.granted {by}` |
+| 5. Merge | Hệ thống | Merge nhánh vào `main`, trạng thái `merged`; duyệt lần hai trả 409 | `job.merged {commit}` |
+
+Ba quy tắc được kiểm chứng bằng test chứ không bằng lời hứa: **không gì vào `main` khi chưa duyệt**, **người gửi không
+tự duyệt** (bốn mắt), và **tenant khác không thấy job** (404). Sổ cái chỉ ghi thêm, nên câu hỏi "ai đã cho phép thay đổi
+này?" luôn có câu trả lời: một dòng `approval.granted` với tên người, ngay trước `job.merged`.
+
+Một lần chạy thật của quy trình này (agent sửa một lỗi, $0,073, dừng ở `needs_approval`) được ghi ở chương 19.
+
 ## Dấu vết kiểm toán
 
 Với mỗi lần chạy, bạn phải trả lời được: ai yêu cầu, agent nào (và phiên bản nào), model nào, nó có quyền làm gì, nó đã
@@ -104,4 +123,4 @@ Trong chiếc xe: đại lý lo đăng ký, giấy tờ bảo hiểm và thủ t
 - **Không có người phụ trách** danh mục agent: định nghĩa trôi dạt mà không ai để ý.
 
 ## Cần viết
-- Một quy trình duyệt cụ thể trong dự án thực hành: nháp → review → duyệt → merge, kèm các bản ghi kiểm toán nó để lại.
+- Quy trình duyệt nhiều cấp (hai người duyệt cho thay đổi rủi ro cao) và hết hạn duyệt.

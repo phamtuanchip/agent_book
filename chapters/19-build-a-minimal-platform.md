@@ -172,6 +172,58 @@ Mỗi bài tập thêm một phòng của chương 18. Hãy viết test trước
 | 9 | **Khoang thứ hai**: một `ManagedAgentsRunner` hoặc runner của hãng khác; chọn theo đặc tả bằng trường `runner` | 2, 17, 18 |
 | 10 | **Chính sách theo tenant**: nạp luật theo tenant (ví dụ "không có Bash") | 7, 14 |
 
+### Lời giải bài tập 1, 2, 3, 5, 6 và 9
+
+Sáu bài tập đã có lời giải trong code, kèm test
+([`code/tests/test_garage_exercises.py`](../code/tests/test_garage_exercises.py)):
+
+| # | Lời giải | Điểm đáng học |
+|---|---|---|
+| 1 | [`garage/workspace.py`](../code/garage/workspace.py): clone repo của tenant, tạo nhánh `garage/<job>`; sau khi chạy, commit và push nhánh nếu có thay đổi | Kết quả rời khỏi worker ngay khi job xong ([chương 15](15-case-study-admin-console.md)); không gì chạm vào `main` |
+| 2 | `Dispatcher(job_timeout_s=...)` bọc `runner.run` trong `asyncio.wait_for`; trạng thái `timed_out`, sự kiện `job.timeout` | Đồng hồ treo tường không phụ thuộc model ([chương 11](11-reliability.md)) |
+| 3 | [`garage/gateway.py`](../code/garage/gateway.py): `POST /jobs`, `GET /jobs/{id}`, `GET /jobs/{id}/events`; tenant lấy từ JWT do identity proxy ký, gateway tự kiểm tra | Job của tenant khác trả 404, không phải 403, để không dò được id |
+| 5 | [`garage/session_store.py`](../code/garage/session_store.py): `SessionStore` trên SQLite | Qua bộ test tương thích của chính Agent SDK ([chương 11](11-reliability.md)) |
+| 6 | `POST /jobs/{id}/approve`: cần vai trò `approver` và **không phải người đã gửi job**; merge nhánh vào `main` | Nguyên tắc bốn mắt ([chương 14](14-human-in-the-loop-and-governance.md)) |
+| 9 | [`garage/managed_runner.py`](../code/garage/managed_runner.py): `ManagedAgentsRunner` (beta), chép từ quickstart | Hai khoang khác nhau ở đâu ([chương 18](18-agent-platform-architecture.md)) |
+
+Khi làm bài 3, một lỗi thiết kế lộ ra: kiểm tra ngân sách chỉ cộng **tiền đã tiêu**. Mười job gửi cùng lúc đều thấy
+"đã tiêu 0 đồng" và đều qua. Bản sửa **giữ chỗ** ngân sách: cộng thêm hạn mức của mọi job còn `queued` hoặc `running`
+của tenant đó (`test_budget_reserves_jobs_in_flight`).
+
+### Chạy thật: agent `fixer` sửa một lỗi qua nền tảng
+
+Một repo thử có `calc.py` (hàm `add` trả `a - b`) và một test hỏng. Lệnh:
+
+```bash
+cd code
+python -m garage run --agent fixer --repo /path/to/tenant.git --timeout 500 \
+  "The test in test_calc.py fails. Fix the code. The test command is: python3 -m unittest -q test_calc"
+```
+
+Kết quả thật khi viết sách (Claude Agent SDK, model mặc định của đặc tả `fixer`):
+
+```text
+job.queued     {'agent': 'fixer'}
+job.started    {'workdir': '.../work/demo/5ba0f591cda7'}
+workspace.prepared {'branch': 'garage/5ba0f591cda7', 'base': 'c91552d'}
+tool.called    {'tool': 'Bash'}
+tool.called    {'tool': 'Edit'}
+tool.called    {'tool': 'Bash'}
+workspace.saved {'pushed': True, 'branch': 'garage/5ba0f591cda7', 'commit': 'c13fa74'}
+approval.requested {'branch': 'garage/5ba0f591cda7'}
+job.finished   {'ok': True, 'cost_usd': 0.0732401, 'turns': 4, ...}
+status: needs_approval  tenant spend: $0.0732
+```
+
+Agent chạy test, sửa đúng một dòng (`a - b` thành `a + b`), chạy lại test, trong 4 lượt và **$0,073**. Nhánh đã được
+push; job dừng ở `needs_approval` chờ người duyệt.
+
+**Bài học từ lần chạy thật.** Nhánh đầu tiên mang theo cả `__pycache__/*.pyc`: agent chạy test, Python sinh file
+biên dịch, và `git add --all` gom hết. Repo thử không có `.gitignore`, và repo của khách hàng cũng có thể không có.
+Bản sửa: `prepare()` ghi một danh sách loại trừ cố định vào `.git/info/exclude` của job (file biên dịch,
+`node_modules/`, `.env`, `*.pem`, `*.key`…), có test kiểm tra nhánh chỉ chứa file thật sự được sửa. Đây là loại lỗi chỉ
+thấy được khi chạy thật, và là lý do mỗi bài học của sách kết thúc bằng một lần chạy thật.
+
 ## Bước 8: từ garage lên production
 
 ```text
@@ -198,5 +250,5 @@ Mỗi bài tập thêm một phòng của chương 18. Hãy viết test trước
   một kế hoạch rút lui.
 
 ## Cần viết
-- Lời giải bài tập dưới dạng các nhánh riêng, mỗi nhánh có test.
+- Lời giải bài tập 4, 7, 8, 10, mỗi bài có test.
 - Một bài test tải: một máy chủ chịu được bao nhiêu session SDK đồng thời, có đo đạc.

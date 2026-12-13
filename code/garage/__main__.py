@@ -12,6 +12,7 @@ from pathlib import Path
 from .catalog import Catalog
 from .dispatcher import Dispatcher
 from .ledger import Ledger
+from .workspace import GitWorkspace
 from .runners import ClaudeSDKRunner, ScriptedRunner
 
 HERE = Path(__file__).parent
@@ -26,6 +27,8 @@ def main() -> None:
     parser.add_argument("--db", default="garage.sqlite3")
     parser.add_argument("--workroot", default="garage-work")
     parser.add_argument("--fake", action="store_true", help="use a scripted runner, no model calls")
+    parser.add_argument("--repo", help="git URL or path: clone it into the job folder, push changes to a branch")
+    parser.add_argument("--timeout", type=float, default=1800, help="wall-clock limit per job, seconds")
     args = parser.parse_args()
 
     catalog = Catalog.from_folder(HERE / "agents")
@@ -37,7 +40,8 @@ def main() -> None:
     ledger = Ledger(args.db)
     runner = ScriptedRunner([{"tool_name": "Read", "tool_input": {"file_path": "README.md"}}]) \
         if args.fake else ClaudeSDKRunner()
-    dispatcher = Dispatcher(ledger, catalog, runner, args.workroot)
+    workspace = GitWorkspace(args.repo) if args.repo else None
+    dispatcher = Dispatcher(ledger, catalog, runner, args.workroot, job_timeout_s=args.timeout, workspace=workspace)
     job = dispatcher.submit(args.tenant, args.agent, args.prompt)
     asyncio.run(dispatcher.run_job(job))
     for kind, data in ledger.events(job.id):
