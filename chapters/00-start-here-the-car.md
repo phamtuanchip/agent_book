@@ -107,6 +107,15 @@ Sơ đồ trên là **góc nhìn phân tầng**: khách hàng (kênh sử dụng
 agent) và hãng sản xuất (nhà cung cấp). Mỗi tầng chỉ nói chuyện với tầng kề nó qua một giao diện có tên. Thiết kế chi
 tiết của đại lý nằm ở [chương 18](18-agent-platform-architecture.md).
 
+### Bản in một trang
+
+Cả bản đồ trên gói trong một trang để in và dán cạnh bàn: ba cột (lái xe, đại lý, hãng sản xuất), mỗi khái niệm một
+dòng kèm số chương, và bốn quy tắc chung ở cuối.
+
+![Bản đồ ô tô: AI agent trong một trang](../assets/car-map.png)
+
+Muốn in: mở [`assets/car-map.html`](../assets/car-map.html) trong trình duyệt, chọn In (Ctrl+P), khổ ngang, "vừa trang".
+
 ## Ba công việc, và vì sao sách đi theo chúng
 
 1. **Ghế lái (chương 1-12).** Một agent làm tốt một việc: vòng lặp, harness, công cụ, ngữ cảnh, an toàn, đồng hồ đo,
@@ -162,4 +171,4 @@ Code trong [`code/`](../code/README.md) chạy được và có test. Thông tin
 [phụ lục B](appendix-b-sources.md); thuật ngữ Anh - Việt nằm trong [phụ lục A](appendix-a-glossary.md).
 
 ## Cần viết
-- Một bản in một trang của bản đồ ô tô.
+- Một phiên bản bản đồ ô tô cho người không làm kỹ thuật (quản lý, pháp chế): ít thuật ngữ hơn, nhiều câu hỏi "cần hỏi đội kỹ thuật" hơn.

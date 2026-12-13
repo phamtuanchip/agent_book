@@ -106,6 +106,16 @@ The picture is a **layered view**: customers (channels), the dealership (your pl
 runtime) and the manufacturer (providers). Each layer talks only to the one next to it, through a named interface. The
 detailed design of the dealership is in [Chapter 18](18-agent-platform-architecture.md).
 
+### One-page print
+
+The whole map on one page, to print and pin by the desk: three columns (driving, dealership, manufacturer), one line per
+concept with its chapter, and four shared rules at the bottom.
+
+![The car map: AI agents on one page](../../assets/car-map-en.png)
+
+To print: open [`assets/car-map.html`](../../assets/car-map.html) in a browser (add `?lang=en` to the address for
+English), Print (Ctrl+P), landscape, "fit to page".
+
 ## The three businesses, and why the book follows them
 
 1. **The driver's seat (Chapters 1-12).** One agent doing one job well: the loop, the harness, tools, context, safety,
@@ -163,4 +173,4 @@ The code in [`code/`](../../code/README.md) runs and has tests. Product facts li
 [Appendix B](appendix-b-sources.md); the Vietnamese terms are in the [Glossary](appendix-a-glossary.md).
 
 ## To write
-- A one-page printable version of the car map.
+- A version of the car map for non-engineers (managers, legal): fewer terms, more "questions to ask the engineers".

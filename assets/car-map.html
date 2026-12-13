@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<!-- One-page printable car map (chapter 0). Render full page at width 2000: ?lang=vi -> car-map.png, ?lang=en -> car-map-en.png.
+     Print: open in a browser, Ctrl+P, landscape, "fit to page". -->
+<html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+@page{size:A4 landscape;margin:8mm}
+body{margin:0;width:2000px;font:17px/1.35 "DejaVu Sans",sans-serif;background:#fff;color:#0f172a;padding:34px 44px 30px}
+@media print{body{width:auto;padding:0;font-size:10px}}
+h1{font-size:34px;margin:0}
+.sub{color:#475569;font-size:17px;margin:6px 0 24px}
+.cols{display:grid;grid-template-columns:1fr 1fr 1fr;gap:28px}
+.col{border:2.5px solid var(--k);border-radius:16px;padding:16px 18px 10px}
+.col h2{margin:0 0 4px;font-size:23px;color:var(--k)}
+.col .who{color:#475569;font-size:15px;margin-bottom:12px}
+table{width:100%;border-collapse:collapse}
+td{padding:7px 6px;border-top:1px solid #e2e8f0;vertical-align:top}
+td:first-child{font-weight:700;width:38%}
+td:last-child{color:#64748b;white-space:nowrap;text-align:right;width:52px;font-size:14px}
+.A{--k:#b45309}.B{--k:#1d4ed8}.C{--k:#047857}
+.rule{margin-top:22px;display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.r{background:#f1f5f9;border-radius:12px;padding:12px 16px;font-size:16px}
+.r b{display:block;font-size:17px;margin-bottom:3px}
+.foot{margin-top:16px;color:#64748b;font-size:14px}
+</style></head><body>
+<h1 data-t="title"></h1><div class="sub" data-t="sub"></div>
+<div class="cols" id="c"></div>
+<div class="rule" id="r"></div>
+<div class="foot" data-t="foot"></div>
+<script>
+const lang=(new URLSearchParams(location.search).get('lang'))||'vi';
+const T=(v,e)=>lang==='en'?e:v;
+const S={title:T('Bản đồ ô tô: AI agent trong một trang','The car map: AI agents on one page'),
+ sub:T('Ba góc nhìn: lái một chuyến xe (một agent chạy), mở một đại lý (nền tảng của bạn), và hãng sản xuất (Anthropic). Số bên phải là chương.',
+       'Three views: driving one trip (one agent run), running a dealership (your platform), and the manufacturer (Anthropic). Numbers on the right are chapters.'),
+ foot:T('Phát triển Agent với Claude · phamtuanchip.github.io/agent_book · Thuật ngữ đầy đủ: phụ lục A',
+        'Claude Agent Development · phamtuanchip.github.io/agent_book/en · Full glossary: appendix A')};
+document.querySelectorAll('[data-t]').forEach(e=>e.textContent=S[e.dataset.t]);
+const rows=(list)=>`<table>${list.map(([a,b,c])=>`<tr><td>${a}</td><td>${b}</td><td>${c}</td></tr>`).join('')}</table>`;
+const col=(cls,t,who,list)=>`<div class="col ${cls}"><h2>${t}</h2><div class="who">${who}</div>${rows(list)}</div>`;
+document.getElementById('c').innerHTML=
+ col('A',T('1. Lái xe','1. Driving'),T('Một agent chạy một việc','One agent doing one task'),[
+  [T('Model','Model'),T('Tài xế: nhìn, quyết định','The driver: looks, decides'),'0, 1'],
+  ['Harness',T('Động cơ và hộp số: chạy vòng lặp','Engine and gearbox: runs the loop'),'1, 2'],
+  [T('Vòng lặp agent','Agent loop'),T('Nhìn, quyết, làm, nhìn lại','Look, decide, act, look again'),'1'],
+  [T('Công cụ','Tools'),T('Vô lăng, bàn đạp','Controls: wheel, pedals'),'1, 6'],
+  ['Token',T('Xăng','Fuel'),'1, 10'],
+  [T('Cửa sổ ngữ cảnh','Context window'),T('Cabin: chở được bấy nhiêu','The cabin: holds only so much'),'5'],
+  ['CLAUDE.md / skill',T('Sổ tay trong hộc xe / hộp đồ nghề','Glovebox manual / toolbox'),'5'],
+  ['Subagent',T('Gọi thêm xe phụ','Calling a helper car'),'3, 4'],
+  ['Hook',T('Cảm biến và phanh','Sensors and brakes'),'8'],
+  [T('Quyền, sandbox','Permissions, sandbox'),T('Dây an toàn, đường riêng','Seatbelt, a closed track'),'7'],
+  ['OpenTelemetry',T('Cổng chẩn đoán OBD-II','OBD-II diagnostic port'),'9'],
+  ['Dashboard',T('Táp-lô','The dashboard'),'9, 16']])+
+ col('B',T('2. Đại lý','2. Dealership'),T('Nền tảng agent của bạn','Your agent platform'),[
+  ['Gateway',T('Quầy tiếp khách: ai, được làm gì','Front desk: who, allowed what'),'18'],
+  [T('Danh mục agent','Agent catalogue'),T('Showroom: các mẫu xe','Showroom: the models on offer'),'18, 19'],
+  [T('Bộ điều phối','Dispatcher'),T('Quầy đặt chỗ, điều phối đội xe','Booking desk, fleet dispatch'),'4, 19'],
+  ['Runner / worker',T('Khoang xưởng','Workshop bays'),'18, 19'],
+  [T('Sổ cái','Ledger'),T('Sổ nhật ký xe','The logbook'),'11, 19'],
+  [T('Ngân sách','Budget'),T('Hạn mức xăng của khách','Customer fuel allowance'),'10'],
+  ['SessionStore',T('Sổ bảo dưỡng ở văn phòng','Service book kept at the office'),'11'],
+  ['Eval',T('Đường thử','The test track'),'12'],
+  [T('Job hằng đêm','Nightly job'),T('Xe dịch vụ chạy đêm','The night service run'),'13'],
+  [T('Duyệt bởi người','Human approval'),T('Chữ ký trên phiếu sửa','Signature on the work order'),'14'],
+  [T('Vault, proxy mạng','Vault, egress proxy'),T('Tủ chìa khóa','The key cabinet'),'7, 18'],
+  [T('Tenant','Tenant'),T('Một khách hàng doanh nghiệp','One business customer'),'18']])+
+ col('C',T('3. Hãng sản xuất','3. Manufacturer'),T('Anthropic: những gì bạn mua hoặc thuê','Anthropic: what you buy or lease'),[
+  ['Fable, Opus, Sonnet, Haiku',T('Các dòng động cơ','Engine lines'),'20'],
+  ['Messages API',T('Động cơ rời','A bare engine'),'1, 2'],
+  ['Tool Runner (beta)',T('Hộp số tự động','Automatic gearbox'),'1, 2'],
+  ['Agent SDK',T('Khung gầm hoàn chỉnh','A complete chassis'),'2, 19'],
+  ['Claude Code',T('Xe hoàn chỉnh trong showroom','A finished car'),'2, 3'],
+  ['Managed Agents (beta)',T('Thuê xe kèm tài xế','Lease with a chauffeur'),'2, 18'],
+  ['MCP',T('Chuẩn ổ cắm phụ kiện','The accessory socket standard'),'6'],
+  ['Prompt caching',T('Phụ tùng tiết kiệm xăng','A fuel-saving part'),'5, 10'],
+  [T('Memory tool / stores','Memory tool / stores'),T('Sổ tay của bạn / tủ hồ sơ của hãng','Your notebook / the maker\'s files'),'20'],
+  ['Bedrock, Vertex, Foundry',T('Đại lý của hãng khác bán cùng động cơ','Other dealers selling the same engine'),'17, 20'],
+  [T('Huấn luyện model','Model training'),T('Nhà máy: bạn không vào được','The factory: off limits'),'20'],
+  [T('Đổi hãng','Switching vendor'),T('Thêm một khoang xưởng','Adding one more bay'),'17, 18']]);
+const r=(b,t)=>`<div class="r"><b>${b}</b>${t}</div>`;
+document.getElementById('r').innerHTML=[
+ r(T('Luôn có giới hạn','Always a limit'),T('Lượt, tiền, thời gian: không xe nào chạy không phanh.','Turns, money, time: no car without brakes.')),
+ r(T('Hàng rào ở code','Fences in code'),T('Đừng chỉ dặn model; hook và quyền mới là phanh thật.','Do not just ask the model; hooks and permissions are the real brakes.')),
+ r(T('Đo, rồi mới tối ưu','Measure first'),T('Chi phí mỗi việc và chất lượng, đặt cạnh nhau.','Cost per task and quality, side by side.')),
+ r(T('Người duyệt cuối','A person signs last'),T('Merge, deploy, tiêu tiền: chữ ký của người.','Merge, deploy, spend: a human signature.'))].join('');
+</script></body></html>
