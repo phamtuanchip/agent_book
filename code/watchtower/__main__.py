@@ -3,6 +3,7 @@
 usage   token usage per session and subagent, from Claude Code transcripts   (Lab 2)
 map     the Live Map in the terminal, from the observer hook's log             (Lab 3)
 serve   the Live Map as a read-only web page on http://127.0.0.1:8765         (Labs 3-4)
+history copy the log into SQLite and list past sessions                        (Lab 4)
 """
 
 from __future__ import annotations
@@ -12,12 +13,14 @@ import os
 import time
 from pathlib import Path
 
+from . import store
 from .projector import live_map
 from .server import make_server
 from .transcripts import scan_all
 
 DEFAULT_LOG = Path(os.environ.get("AGENT_EVENTS_LOG", Path.home() / ".agent-events.jsonl"))
 DEFAULT_PROJECTS = Path.home() / ".claude" / "projects"
+DEFAULT_DB = Path.home() / ".agent-events.db"
 
 
 def show_usage(root: Path) -> None:
@@ -46,11 +49,26 @@ def show_map(log: Path) -> None:
             print(f"    └ {a['state']:7} {a['agent_type'] or 'agent'}  {a['agent_id'][:10]}  tools {a['tool_calls']}")
 
 
+def show_history(log: Path, db_path: Path, limit: int) -> None:
+    db = store.connect(db_path)
+    added = store.ingest(db, log)
+    print(f"{added} new events from {log} -> {db_path}")
+    for row in store.history(db, limit):
+        start = time.strftime("%Y-%m-%d %H:%M", time.localtime(row["first"]))
+        minutes = (row["last"] - row["first"]) / 60
+        print(f"  {row['session_id'][:8]}  {start}  {minutes:6.1f} min  prompts {row['prompts']:3}  "
+              f"tools {row['tool_calls']:4}  subagents {row['subagents']:2}  permission prompts {row['permission_prompts']}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="watchtower")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("usage").add_argument("--projects", type=Path, default=DEFAULT_PROJECTS)
     sub.add_parser("map").add_argument("--log", type=Path, default=DEFAULT_LOG)
+    hist = sub.add_parser("history")
+    hist.add_argument("--log", type=Path, default=DEFAULT_LOG)
+    hist.add_argument("--db", type=Path, default=DEFAULT_DB)
+    hist.add_argument("--limit", type=int, default=20)
     serve = sub.add_parser("serve")
     serve.add_argument("--log", type=Path, default=DEFAULT_LOG)
     serve.add_argument("--projects", type=Path, default=DEFAULT_PROJECTS)
@@ -60,6 +78,8 @@ def main() -> None:
         show_usage(args.projects)
     elif args.command == "map":
         show_map(args.log)
+    elif args.command == "history":
+        show_history(args.log, args.db, args.limit)
     else:
         server = make_server(args.log, args.projects, port=args.port)
         print(f"Live Map on http://127.0.0.1:{args.port}  (Ctrl+C to stop)")

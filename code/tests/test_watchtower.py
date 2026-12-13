@@ -10,6 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from watchtower import store  # noqa: E402
 from watchtower.projector import live_map, project, read_events  # noqa: E402
 from watchtower.server import make_server  # noqa: E402
 from watchtower.transcripts import read_usage, scan_project  # noqa: E402
@@ -95,6 +96,34 @@ class ProjectorTest(unittest.TestCase):
             write_jsonl(log, [EVENTS[2], "garbage", {"ts": 1}, EVENTS[0]])
             self.assertEqual([e["ts"] for e in read_events(log)], [1, 3])
             self.assertEqual(read_events(Path(tmp) / "missing.jsonl"), [])
+
+
+class StoreTest(unittest.TestCase):
+    def test_ingest_is_incremental_and_survives_rotation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log, db = Path(tmp) / "e.jsonl", store.connect(Path(tmp) / "e.db")
+            write_jsonl(log, EVENTS[:3] + ["garbage"])
+            self.assertEqual(store.ingest(db, log), 3)
+            self.assertEqual(store.ingest(db, log), 0)                 # nothing new, nothing doubled
+            with log.open("a") as fh:
+                fh.write(json.dumps(EVENTS[3]) + "\n" + json.dumps(EVENTS[4]))   # last line not finished yet
+            self.assertEqual(store.ingest(db, log), 1)
+            with log.open("a") as fh:
+                fh.write("\n")
+            self.assertEqual(store.ingest(db, log), 1)
+            write_jsonl(log, [EVENTS[5]])                              # rotated: a new, shorter file
+            self.assertEqual(store.ingest(db, log), 1)
+            self.assertEqual(len(store.events(db)), 6)
+
+    def test_history_and_replay(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log, db = Path(tmp) / "e.jsonl", store.connect(Path(tmp) / "e.db")
+            write_jsonl(log, EVENTS)
+            store.ingest(db, log)
+            [row] = store.history(db)
+            self.assertEqual((row["session_id"], row["prompts"], row["tool_calls"], row["subagents"],
+                              row["permission_prompts"]), ("s1", 1, 1, 1, 1))
+            self.assertEqual(project(store.events(db), now=8)["s1"].state, "waiting")   # same map as from the log
 
 
 class ServerTest(unittest.TestCase):

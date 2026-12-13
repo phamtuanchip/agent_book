@@ -20,8 +20,8 @@ complete (a chapter or a lab at a time, never half a table).
 ## Chapter status
 | Status | Chapters |
 |---|---|
-| Draft (full text, examples, pitfalls; each keeps a short "To write" list) | 0 car map, 1-14, 17, 18 platform architecture, 19 build a platform, 20 Claude ecosystem map (Vietnamese only so far), A glossary, B sources |
-| Outline | 15 case study (admin console), 16 practice project (ai-orchestration labs) |
+| Draft (full text, examples, pitfalls; each keeps a short "To write" list) | 0 car map, 1-14, 17, 18 platform architecture, 19 build a platform, 16 practice project (labs 1-4 with code; Vietnamese only so far), 20 Claude ecosystem map (Vietnamese only so far), A glossary, B sources |
+| Outline | 15 case study (admin console) |
 
 ## The backbone: the car map (Chapter 0)
 Every chapter opens with an "In the car" box. Keep the mapping consistent:
@@ -37,7 +37,7 @@ platform (Chapters 18-19).
 - `code/hooks`: observer and PreToolUse guard for Claude Code, with `settings.example.json` (ch 7-8).
 - `code/garage`: minimal vendor-independent platform: contracts, catalogue, policy, ledger, dispatcher, runners (ch 19).
 - `code/watchtower`: read-only dashboard for Chapter 16: token usage from transcripts, Live Map from hook events,
-  local web page (`python -m watchtower usage|map|serve`).
+  local web page, SQLite history (`python -m watchtower usage|map|serve|history`).
 - `assets/reference/`: a third-party infographic used only as a checklist in Chapter 20, credited to its author;
   never cite it as a source.
 - Tests: `python -m unittest discover -s code/tests` (offline; SDK-dependent tests skip without the SDKs). Checked with
@@ -53,7 +53,7 @@ platform (Chapters 18-19).
    2000 / 2500, generous spacing; readers zoom). Keep them in step with chapters 0 and 18 (both editions).
 3. Chapter 19 exercises 1-3 (workdir preparation, timeout, HTTP gateway) with tests; then a `ManagedAgentsRunner`
    copied from the official Managed Agents quickstart (never guess the API names).
-4. Rewrite Chapter 16 around `code/watchtower` (labs 1-3 now have code and tests); translate Chapter 20 into `en/`.
+4. Chapter 16 labs 5 (alerts) and 8 (agent tree from OpenTelemetry) with tests; translate Chapters 16 and 20 into `en/`.
 5. Re-check chapter 17 (items listed below) and the beta features named in chapters 2, 9, 13, 18.
 6. Chapter 15 after the admin console ships, kept generic.
 7. Keep `en/` in step with `chapters/` (Vietnamese is written first). Optional: a sidebar navigation theme.
