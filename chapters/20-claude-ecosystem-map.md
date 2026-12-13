@@ -30,6 +30,8 @@ Quy tắc của cuốn sách (xem [CLAUDE.md](../CLAUDE.md)) là mọi sự th�
 
 ## Sáu tầng của hãng
 
+![Hệ sinh thái Claude: sáu tầng của hãng sản xuất, và nền tảng của bạn dùng mỗi tầng thế nào](../assets/ecosystem-layers.png)
+
 ### Tầng 1. Động cơ: các model
 
 | Model | Dùng cho | Giá chuẩn (input / output, mỗi triệu token) | Model ID |
@@ -250,6 +252,5 @@ Tất cả mở ngày 2026-12-13.
 - [S2] Access Transparency: https://platform.claude.com/docs/en/manage-claude/access-transparency
 
 ## Cần viết
-- Một sơ đồ riêng cho sáu tầng, cùng phong cách với `assets/diagram.html`.
 - Chạy thật memory tool trên SQLite với API key: hai session, session sau nhớ điều session trước ghi.
 - Cập nhật mỗi quý: model mới, sản phẩm mới, trạng thái beta.

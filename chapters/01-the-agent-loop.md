@@ -42,6 +42,8 @@ API → BẠN   stop_reason: "end_turn"
             content: [text "There are 21 Markdown files: …"]
 ```
 
+![Một lượt của agent có gọi công cụ, theo thời gian](../assets/agent-turn.png)
+
 Hãy để ý ba điều:
 
 - **Toàn bộ hội thoại được gửi lại mỗi lần.** Model không giữ trạng thái giữa các lần gọi; harness giữ.
@@ -210,5 +212,4 @@ Trong chiếc xe: không ai thuê tài xế riêng chỉ để lùi xe ba mét r
 - **Giấu lỗi.** Trả lỗi về dưới dạng tool result với `is_error: true`; model thường tự khắc phục được.
 
 ## Cần viết
-- Sơ đồ một lượt có tool call (thay cho bản phác thảo bằng chữ ở trên).
 - Chạy thật `tool_runner_loop.py` với API key, ghi số lượt và chi phí cạnh `manual_loop.py`.

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<!-- One agent turn with a tool call (chapter 1). Render full page at width 2000: ?lang=vi -> agent-turn.png, ?lang=en -> agent-turn-en.png -->
+<html><head><meta charset="utf-8"><style>
+body{margin:0;width:2000px;background:#fff;font-family:"DejaVu Sans",sans-serif;color:#0f172a;padding:30px 44px}
+h1{font-size:32px;margin:0}.sub{color:#475569;font-size:17px;margin:6px 0 10px}
+svg text{font-family:"DejaVu Sans",sans-serif}
+</style></head><body>
+<h1 id="t"></h1><div class="sub" id="s"></div>
+<svg id="g" width="1912" height="900" viewBox="0 0 1912 900"></svg>
+<script>
+const lang=(new URLSearchParams(location.search).get('lang'))||'vi';
+const T=(v,e)=>lang==='en'?e:v;
+document.getElementById('t').textContent=T('Một lượt của agent, có gọi công cụ','One agent turn with a tool call');
+document.getElementById('s').textContent=T('Model không chạy gì cả: nó trả về yêu cầu. Code của bạn (harness) chạy công cụ, rồi gửi lại TOÀN BỘ hội thoại. stop_reason quyết định vòng lặp.',
+ 'The model runs nothing: it returns a request. Your code (the harness) runs the tool, then sends the WHOLE conversation again. stop_reason drives the loop.');
+const lanes=[[260,T('Code của bạn (harness)','Your code (harness)'),T('Động cơ, hộp số','Engine, gearbox'),'#b45309'],
+             [960,T('Messages API + model','Messages API + model'),T('Tài xế','The driver'),'#1d4ed8'],
+             [1640,T('Công cụ list_files','Tool list_files'),T('Vô lăng, bàn đạp','The controls'),'#047857']];
+let h=`<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0L10,5L0,10z" fill="#334155"/></marker></defs>`;
+for(const [x,n,c,k] of lanes){
+ h+=`<rect x="${x-210}" y="10" width="420" height="78" rx="14" fill="#fff" stroke="${k}" stroke-width="3"/>
+ <text x="${x}" y="44" text-anchor="middle" font-size="21" font-weight="700" fill="${k}">${n}</text>
+ <text x="${x}" y="72" text-anchor="middle" font-size="16" fill="#475569">${c}</text>
+ <line x1="${x}" y1="88" x2="${x}" y2="880" stroke="#cbd5e1" stroke-width="3" stroke-dasharray="8 8"/>`;}
+const arrow=(x1,x2,y,num,label,code,color='#334155')=>{
+ const mid=(x1+x2)/2;
+ return `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${color}" stroke-width="3" marker-end="url(#a)"/>
+ <circle cx="${Math.min(x1,x2)+34}" cy="${y-30}" r="17" fill="${color}"/><text x="${Math.min(x1,x2)+34}" y="${y-24}" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">${num}</text>
+ <text x="${mid}" y="${y-28}" text-anchor="middle" font-size="18" font-weight="700">${label}</text>
+ <text x="${mid}" y="${y+28}" text-anchor="middle" font-size="15" fill="#334155" font-family="DejaVu Sans Mono">${code}</text>`;};
+const note=(x,y,w,txt,k)=>`<rect x="${x-w/2}" y="${y-26}" width="${w}" height="52" rx="10" fill="${k}"/><text x="${x}" y="${y+6}" text-anchor="middle" font-size="16">${txt}</text>`;
+h+=arrow(260,960,170,1,T('Gửi: system + tools + messages','Send: system + tools + messages'),'messages = [user: "Which Markdown files are in chapters/?"]');
+h+=note(960,250,560,T('Model đọc toàn bộ, quyết định cần công cụ','The model reads it all, decides it needs a tool'),'#dbeafe');
+h+=arrow(960,260,340,2,T('Trả về: yêu cầu gọi công cụ','Returns: a tool request'),'stop_reason="tool_use"  tool_use id=t1 list_files {"folder": "chapters"}','#1d4ed8');
+h+=note(260,420,420,T('Kiểm tham số (hàng rào), rồi mới chạy','Check the input (fence), then run'),'#fef3c7');
+h+=arrow(260,1640,500,3,T('Chạy công cụ','Run the tool'),'list_files("chapters")','#b45309');
+h+=arrow(1640,260,590,4,T('Kết quả (hoặc lỗi, is_error)','Result (or an error, is_error)'),'"chapters/00-start-here-the-car.md\\n…"','#047857');
+h+=arrow(260,960,690,5,T('Gửi lại TẤT CẢ + kết quả','Send EVERYTHING again + the result'),'messages + [assistant: tool_use t1] + [user: tool_result t1]');
+h+=arrow(960,260,790,6,T('Trả lời xong','Final answer'),'stop_reason="end_turn"  text: "There are 21 Markdown files: …"','#1d4ed8');
+h+=note(1640,780,420,T('Lặp lại 2-5 cho mỗi công cụ cần thêm','Repeat 2-5 for every further tool'),'#dcfce7');
+h+=note(260,860,460,T('Luôn có giới hạn lượt và chi phí','Always a turn and cost limit'),'#fee2e2');
+document.getElementById('g').innerHTML=h;
+</script></body></html>

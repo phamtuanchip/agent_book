@@ -41,6 +41,8 @@ API → YOU   stop_reason: "end_turn"
             content: [text "There are 21 Markdown files: …"]
 ```
 
+![One agent turn with a tool call, over time](../../assets/agent-turn-en.png)
+
 Notice three things:
 
 - **The whole conversation is sent every time.** The model keeps no state between calls; the harness keeps it.
@@ -158,5 +160,4 @@ In the car: you do not hire a chauffeur to move your car three metres out of the
 - **Hiding errors.** Return them as tool results with `is_error: true`; the model can usually recover.
 
 ## To write
-- A diagram of one turn with a tool call (replace the text sketch above).
 - The same loop with the Tool Runner, for comparison with Chapter 2.

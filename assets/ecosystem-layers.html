@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<!-- The six layers of the Claude ecosystem (chapter 20), same style as diagram.html.
+     Render full page at width 2000: ?lang=vi -> ecosystem-layers.png, ?lang=en -> ecosystem-layers-en.png -->
+<html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;width:2000px;font:15px/1.4 "DejaVu Sans",sans-serif;background:#0f172a;color:#e2e8f0;padding:30px 40px 40px}
+h1{font-size:30px;margin:0}.sub{color:#94a3b8;font-size:15px;margin:4px 0 24px}
+.wrap{display:grid;grid-template-columns:250px 1fr 300px;gap:20px 28px}
+.lab{border-radius:12px;padding:14px 16px;font-size:14px;color:#cbd5e1;display:flex;flex-direction:column;justify-content:center;background:var(--bg)}
+.lab b{font-size:18px;color:#f8fafc;display:block;margin-bottom:3px}
+.lab i{color:#cbd5e1;font-style:normal;font-size:14px;margin-top:6px}
+.layer{border:2px solid var(--k);border-radius:16px;padding:14px;display:grid;gap:14px}
+.c{border:1.6px solid var(--k);border-radius:10px;padding:10px 12px;background:#1e293b}
+.c b{display:block;font-size:15.5px;color:var(--k);margin-bottom:3px}
+.c span{display:block;font-size:13.5px;color:#cbd5e1}
+.c b .tag{display:inline-block;width:auto;font-size:11.5px;border:1px solid #fbbf24;color:#fbbf24;border-radius:6px;padding:0 5px;margin-left:6px;vertical-align:2px}
+.you{border:2px dashed var(--k);border-radius:12px;padding:12px 14px;font-size:14px;color:#cbd5e1;display:flex;flex-direction:column;justify-content:center}
+.you b{color:var(--k);font-size:15px;margin-bottom:4px}.you code{color:#fde68a;font-size:13px}
+.L1{--k:#fbbf24;--bg:#3a2f0b}.L2{--k:#60a5fa;--bg:#0f2647}.L3{--k:#34d399;--bg:#0b3326}
+.L4{--k:#a78bfa;--bg:#2a1f4d}.L5{--k:#22d3ee;--bg:#083344}.L6{--k:#94a3b8;--bg:#1e293b}
+.hdr{font-size:13px;letter-spacing:.07em;text-transform:uppercase;color:#94a3b8}
+.foot{margin-top:20px;font-size:14.5px;color:#94a3b8}
+</style></head><body>
+<h1 id="t"></h1><div class="sub" id="s"></div>
+<div class="wrap" id="w"></div>
+<div class="foot" id="f"></div>
+<script>
+const lang=(new URLSearchParams(location.search).get('lang'))||'vi';
+const T=(v,e)=>lang==='en'?e:v;
+document.getElementById('t').textContent=T('Hệ sinh thái Claude: sáu tầng của hãng sản xuất','The Claude ecosystem: the manufacturer\'s six layers');
+document.getElementById('s').textContent=T('Đánh số như trong chương 20: từ động cơ (model) tới nhà máy. Cột phải: nền tảng độc lập của bạn dùng tầng đó thế nào. Nhãn vàng: beta, preview, giới hạn.',
+ 'Numbered as in chapter 20: from the engines (models) to the factory. Right: how your independent platform uses each layer. Yellow tag: beta, preview, limited.');
+const beta=(t='beta')=>`<span class="tag">${t}</span>`;
+const c=(n,d)=>`<div class="c"><b>${n}</b><span>${d}</span></div>`;
+const rows=[];const L=(cls,num,name,car,items,cols,you)=>rows.push([num,`<div class="lab ${cls}"><b>${num}. ${name}</b><i>${car}</i></div>
+ <div class="layer ${cls}" style="grid-template-columns:repeat(${cols},1fr)">${items.join('')}</div>
+ <div class="you ${cls}"><b>${T('Nền tảng của bạn','Your platform')}</b><div>${you}</div></div>`]);
+let h=`<div class="hdr">${T('Tầng','Layer')}</div><div class="hdr">${T('Khối (tên chính thức)','Blocks (official names)')}</div><div class="hdr">${T('Bạn dùng thế nào','How you use it')}</div>`;
+L('L4',4,T('Sản phẩm','Products'),T('Xe hoàn chỉnh trong showroom','Finished cars in the showroom'),[
+ c('Claude Code',T('Terminal, IDE, desktop, web; plugin','Terminal, IDE, desktop, web; plugins')),
+ c('Claude Cowork',T('Giao việc, nhận tài liệu','Delegate work, get documents')),
+ c('Claude in Chrome',T('Thao tác trên trang web','Acts on web pages')),
+ c('Microsoft 365',T('Excel, Word, PowerPoint, Outlook','Excel, Word, PowerPoint, Outlook')),
+ c('Claude Design'+beta('preview'),T('Thiết kế, prototype, slide','Design, prototypes, slides')),
+ c('Claude Tag',T('Claude trong Slack','Claude in Slack')),
+ c('Claude Security'+beta(),T('Quét và vá lỗ hổng','Find and fix vulnerabilities'))],7,
+ T('Đối thủ, đối tác hoặc nguồn cảm hứng; không phải khối để ghép.','Competitor, partner or inspiration; not a building block.'));
+L('L3',3,'Harness',T('Khung gầm, hoặc thuê xe kèm tài xế','Chassis, or a leased car with chauffeur'),[
+ c('Claude Agent SDK',T('Harness của Claude Code dưới dạng thư viện: tool có sẵn, hook, subagent, session','Claude Code\'s harness as a library: built-in tools, hooks, subagents, sessions')),
+ c('Managed Agents'+beta(),T('Harness và sandbox do Anthropic chạy: session có trạng thái, vault, memory stores','Harness and sandbox run by Anthropic: stateful sessions, vaults, memory stores'))],2,
+ T('Khoang xưởng: <code>ClaudeSDKRunner</code>, <code>ManagedAgentsRunner</code> (ch. 18, 19).','Workshop bays: <code>ClaudeSDKRunner</code>, <code>ManagedAgentsRunner</code> (ch. 18, 19).'));
+L('L2',2,T('API và phụ tùng','API and parts'),T('Động cơ rời, hộp số, phụ tùng','Bare engine, gearbox, parts'),[
+ c('Messages API',T('Một lượt hội thoại','One conversation turn')),
+ c('Tool use, Tool Runner'+beta(),T('Gọi công cụ; vòng lặp có sẵn','Tool calls; a ready loop')),
+ c('Prompt caching',T('Đọc lại phần đầu rẻ','Cheap re-reads of the prefix')),
+ c('Compaction',T('Tóm tắt khi đầy','Summarise when full')),
+ c('Memory tool',T('Trí nhớ do bạn lưu','Memory you store')),
+ c('Files API',T('Tải một lần, dùng nhiều','Upload once, reuse')),
+ c('Skills, MCP',T('Gói hướng dẫn; giao thức mở','Instruction packs; open protocol'))],7,
+ T('Khi cần kiểm soát từng lượt, hoặc runner cho hãng khác.','When you need control per turn, or a runner for another vendor.'));
+L('L1',1,'Model',T('Động cơ','Engines'),[
+ c('Fable 5.2',T('Suy luận khó · $8/$40','Hard reasoning · $8/$40')),
+ c('Opus 5.5',T('Mặc định · $4/$20','Default · $4/$20')),
+ c('Sonnet 5.5',T('Cân bằng · $2/$10','Balanced · $2/$10')),
+ c('Haiku 5.5',T('Nhanh, rẻ · từ $0,10/$0,50','Fast, cheap · from $0.10/$0.50')),
+ c('Mythos 5.2'+beta('limited'),T('Chỉ một số khách hàng','Selected customers only'))],5,
+ T('Một trường <code>model</code> trong đặc tả agent; đo trước khi đổi.','One <code>model</code> field in the agent spec; measure before you switch.'));
+L('L5',5,T('Kênh bán','Channels'),T('Đại lý của hãng khác','Other dealers'),[
+ c('Claude API',T('Trực tiếp từ Anthropic','Direct from Anthropic')),
+ c('Amazon Bedrock',T('Qua AWS','Through AWS')),
+ c('Google Cloud',T('Claude Models on Google Cloud','Claude Models on Google Cloud')),
+ c('Microsoft Foundry',T('Qua Azure','Through Azure')),
+ c('Claude Platform on AWS',T('Nền tảng Claude trên AWS','The Claude platform on AWS'))],5,
+ T('Chọn theo nơi dữ liệu của khách phải nằm và hợp đồng sẵn có.','Choose by where customer data must live and existing contracts.'));
+L('L6',6,T('Nhà máy','Factory'),T('Không vào được','Off limits'),[
+ c(T('Huấn luyện, RLHF','Training, RLHF'),T('Việc của hãng','The maker\'s job')),
+ c('Claude\'s constitution',T('Nguyên tắc định hướng hành vi (công bố)','Published behaviour principles')),
+ c(T('Chính sách dữ liệu','Data policies'),T('ZDR theo tính năng, Access Transparency','ZDR per feature, Access Transparency'))],3,
+ T('Không có API. Phanh của xe bạn thì bạn tự lắp: hook, quyền, sandbox (ch. 7, 8).','No API. You fit your own brakes: hooks, permissions, sandbox (ch. 7, 8).'));
+rows.sort((a,b)=>a[0]-b[0]);h+=rows.map(r=>r[1]).join('');
+document.getElementById('w').innerHTML=h;
+document.getElementById('f').innerHTML=T('Giá: input / output mỗi triệu token, kiểm tra ngày 2026-12-13. Nguồn: chương 20, phụ lục B.',
+ 'Prices: input / output per million tokens, checked 2026-12-13. Sources: chapter 20, appendix B.');
+</script></body></html>
