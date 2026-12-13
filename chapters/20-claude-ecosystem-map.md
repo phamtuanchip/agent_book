@@ -175,6 +175,37 @@ của bạn.
 | MCP, AGENTS.md, OpenTelemetry | Ổ cắm, sổ tay, cổng chẩn đoán chuẩn | Dùng ở mọi nơi có thể | Thấp: chuẩn mở |
 | Constitution, đánh giá an toàn | Nhà máy, phòng thử va chạm | Đọc để hiểu hành vi | Không áp dụng |
 
+## Memory tool hay memory stores: trí nhớ để ở đâu
+
+Ví von: **memory tool** là cuốn sổ tay bạn tự cất trong ngăn kéo của đại lý; Claude chỉ nói "ghi dòng này vào trang
+kia", còn người của bạn cầm bút. **Memory stores** là tủ hồ sơ trong kho của hãng, được mang ra đặt trong xe mỗi chuyến.
+
+| | Memory tool [C3] | Memory stores của Managed Agents (**beta**) [H3] |
+|---|---|---|
+| Ai lưu dữ liệu | **Ứng dụng của bạn**: Claude gửi lệnh `view`, `create`, `str_replace`, `insert`, `delete`, `rename` trên đường dẫn `/memories/...`, code của bạn thực hiện | **Anthropic**: một kho theo workspace, gắn vào session và hiện ra như một thư mục dưới `/mnt/memory/` trong sandbox |
+| Cách bật | Thêm `{"type": "memory_20250818", "name": "memory"}` vào `tools` và viết bộ xử lý; SDK Python có `BetaAbstractMemoryTool` và `BetaLocalFilesystemMemoryTool` | Tạo kho (`client.beta.memory_stores.create`), gắn vào `resources` khi **tạo** session; không gắn thêm được khi session đang chạy |
+| Thời gian sống | Bao lâu tùy bạn | Đến khi bạn xóa; mỗi lần sửa tạo một **phiên bản** bất biến (dấu vết kiểm toán, khôi phục về thời điểm cũ) |
+| Giới hạn | Do bạn đặt | 100 kB mỗi memory, 10.000 memory mỗi kho, tối đa 8 kho mỗi session |
+| Quyền | Do bộ xử lý của bạn quyết định (theo người dùng, theo tenant) | `read_write` (mặc định) hoặc `read_only` cho từng kho gắn vào |
+| ZDR (không lưu dữ liệu) | **Đủ điều kiện** (trừ một số model có yêu cầu lưu riêng): dữ liệu nằm ở chỗ bạn | **Không đủ điều kiện** (trừ Managed Agents tự host theo Legacy ZDR) |
+| Trạng thái | Ổn định (stable) | Beta, header `agent-memory-2026-07-22` |
+| Hợp với | Nền tảng của bạn trên Messages API hoặc Agent SDK, khi dữ liệu phải ở lại hệ thống của bạn | Khi đã dùng Managed Agents và chấp nhận dữ liệu nằm ở Anthropic |
+
+Hai cảnh báo chung, đều có trong tài liệu chính thức:
+
+- **Đường dẫn ra ngoài `/memories`** phải bị từ chối trong bộ xử lý memory tool (path traversal); đây là việc của bạn,
+  không phải của model.
+- **Prompt injection có thể ghi vào trí nhớ.** Một agent đọc nội dung không tin cậy (trang web, đầu vào của người dùng)
+  mà có quyền ghi vào kho thì có thể bị lừa ghi chỉ dẫn độc, và các session sau sẽ đọc nó như trí nhớ đáng tin. Dùng
+  `read_only` cho kho tham khảo; với memory tool, tách trí nhớ theo người dùng để một người không đầu độc được người khác.
+
+**Ví dụ chạy được:** [`code/examples/sqlite_memory.py`](../code/examples/sqlite_memory.py) cài memory tool trên SQLite,
+mỗi người dùng một không gian riêng, kèm chặn path traversal và giới hạn kích thước mỗi file. Nó là lớp con của
+`BetaAbstractMemoryTool` nên cắm thẳng vào Tool Runner của SDK `anthropic`. Test offline
+([`code/tests/test_sqlite_memory.py`](../code/tests/test_sqlite_memory.py)) gọi nó đúng như Tool Runner gọi
+(`tool.call({...})`): đủ sáu lệnh, đường dẫn `../` bị từ chối, và người dùng `bob` không thấy file của `alice`. Lần gọi
+model thật cần API key nên chưa được chạy khi viết sách.
+
 ## Điều này có ý nghĩa gì với người xây nền tảng độc lập
 
 - **Xây trên tầng 2 và 3, quan sát tầng 4.** Nền tảng của bạn gọi API hoặc SDK qua một adapter; các sản phẩm ở
@@ -220,5 +251,5 @@ Tất cả mở ngày 2026-12-13.
 
 ## Cần viết
 - Một sơ đồ riêng cho sáu tầng, cùng phong cách với `assets/diagram.html`.
-- Bảng so sánh memory tool và memory stores (nơi lưu, thời gian sống, ZDR) với ví dụ chạy được.
+- Chạy thật memory tool trên SQLite với API key: hai session, session sau nhớ điều session trước ghi.
 - Cập nhật mỗi quý: model mới, sản phẩm mới, trạng thái beta.

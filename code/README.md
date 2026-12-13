@@ -19,6 +19,7 @@ Every sample here runs, and every module has tests that run offline (no API key,
 | `examples/judge.py` | 12 | A model judge with a rubric that fails closed, plus calibration (accuracy, Cohen's kappa) against labelled items |
 | `examples/cost_ab.py` | 10 | Measures "read less": the same question on a full CI log vs an excerpt, via the `claude` CLI |
 | `examples/resume_elsewhere.py` | 11 | Continues a session under a second config dir from the SQLite SessionStore (another "machine") |
+| `examples/sqlite_memory.py` | 20 | The memory tool (`memory_20250818`) on SQLite, one space per user, path-traversal checks; plugs into the Tool Runner |
 | `nightly/` | 10, 13 | A nightly job end to end: lock, budget, fixer agent on a fresh clone, branch, optional draft PR, one notification |
 | `tests/` | all | `python -m unittest discover -s code/tests` |
 
