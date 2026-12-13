@@ -116,6 +116,33 @@ tăng mỗi lượt        ~2.000   giữ output công cụ ngắn: head/tail lo
 nén khi               theo mặc định của harness; việc đọc dài giao cho subagent
 ```
 
+## Ví dụ: một skill có script
+
+Skill là sổ hướng dẫn chuyên đề để trong hộc xe: chỉ phần mô tả ngắn nằm sẵn trong ngữ cảnh; nội dung đầy đủ chỉ được
+nạp khi cần ([chương 6](06-tools-and-integrations.md)). Skill [`code/skills/release-notes`](../code/skills/release-notes)
+soạn ghi chú phát hành từ lịch sử git:
+
+```text
+release-notes/
+├── SKILL.md                    # frontmatter (name, description, allowed-tools) + hướng dẫn
+└── scripts/collect_commits.py  # gom commit theo loại, chạy không cần model
+```
+
+Ý tưởng chính là **chia việc giữa script và model**. Script làm phần chắc chắn và rẻ: đọc `git log` từ tag gần nhất,
+nhóm commit thành Breaking changes, Features, Fixes, Other. Model làm phần cần ngôn ngữ: viết lại thành câu cho người
+đọc, bỏ mục không quan trọng. Model không phải đọc cả lịch sử git vào ngữ cảnh, và không thể "nhớ nhầm" một commit
+không có.
+
+`SKILL.md` gọi script bằng `${CLAUDE_SKILL_DIR}`, biến mà Claude Code thay bằng thư mục chứa skill ([tài liệu skill](https://code.claude.com/docs/en/skills)); nhờ vậy skill
+chạy đúng dù được cài ở dự án, ở thư mục người dùng hay trong plugin.
+
+**Đã kiểm tra với Claude Code thật** (2.1.346, Haiku 5.5, trong một repo thử có tag `v0` và một commit `fix:` sau đó):
+Claude gọi skill, chạy đúng `collect_commits.py` ở đường dẫn đã được thay, rồi viết ghi chú chỉ gồm bản sửa lỗi. Một
+bài học từ lần chạy đầu: ở chế độ không tương tác (`claude -p`), việc gọi skill cũng cần quyền; thiếu
+`--allowedTools "Skill(release-notes)"` thì model không chạy được skill và tự làm thay bằng `git log`, tức là mất đúng
+phần đáng tin nhất. Test của script nằm trong
+[`code/tests/test_agents_and_skills.py`](../code/tests/test_agents_and_skills.py).
+
 ## Lỗi thường gặp
 
 - **Đổ mọi thứ** vào CLAUDE.md "cho chắc".
@@ -127,4 +154,3 @@ nén khi               theo mặc định của harness; việc đọc dài giao
 
 ## Cần viết
 - Một phép đo trước/sau: cùng một việc với CLAUDE.md phình to và CLAUDE.md đã cắt gọn (token, chất lượng).
-- Một ví dụ skill có script, đã test.

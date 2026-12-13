@@ -125,6 +125,15 @@ bằng tiếng Anh.
   [`assets/reference/claude-ecosystem-infographic.gif`](../assets/reference/claude-ecosystem-infographic.gif), tác
   giả Rakesh Gohel.
 
+## Code mẫu thêm ở lần biên soạn 2026-12-13
+
+- Skill của Claude Code (frontmatter, `${CLAUDE_SKILL_DIR}`): https://code.claude.com/docs/en/skills
+- MCP Python SDK (`MCPServer`, `Client`), kiểm tra với mcp 2.3.0: https://github.com/modelcontextprotocol/python-sdk
+- Giám sát Claude Code bằng OpenTelemetry (`agent_id`, `parent_agent_id`, `session.id`, `cost_usd`): https://code.claude.com/docs/en/monitoring-usage
+- File exporter của OpenTelemetry Collector (contrib): https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/exporter/fileexporter
+- OWASP CSRF và JWT cheat sheets: https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html ·
+  https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_for_Java_Cheat_Sheet.html
+
 ## Cách kiểm tra các nguồn này
 
 Các trang trên code.claude.com, platform.claude.com và anthropic.com được mở ngày 2026-12-12; code mẫu được kiểm tra

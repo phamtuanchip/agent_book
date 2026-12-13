@@ -13,6 +13,9 @@ Every sample here runs, and every module has tests that run offline (no API key,
 | `watchtower/` | 9, 10, 16 | Read-only dashboard: token usage from transcripts, Live Map of sessions and subagents from hook events, a local web page, SQLite history |
 | `admin/` | 7, 15 | A guarded admin service: JWT checked at the origin, e-mail allowlist, Origin + CSRF, kill switch, allowlisted actions, audit log |
 | `otel/` | 9, 16 | A local OpenTelemetry Collector (Docker Compose) writing Claude Code telemetry to JSON files; `data/` is git-ignored |
+| `agents/` | 3 | Four starter subagents (reviewer, test-runner, doc-writer, researcher) for `.claude/agents/` |
+| `skills/release-notes/` | 5 | A skill with a bundled script (`${CLAUDE_SKILL_DIR}`) that groups commits since the last tag |
+| `mcp_server/` | 6 | A read-only stdio MCP server over the watchtower (needs `pip install mcp`) |
 | `tests/` | all | `python -m unittest discover -s code/tests` |
 
 ## The dashboard (Chapter 16)

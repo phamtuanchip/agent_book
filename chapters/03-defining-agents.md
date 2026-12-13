@@ -137,6 +137,36 @@ Trong chiếc xe: cùng một chiếc xe tải có thể chạy trên phố nhà
 Hướng dẫn của Anthropic về [context engineering](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents)
 khuyên viết prompt ở "độ cao vừa phải": đủ cụ thể để dẫn đường, đủ khái quát để không cứng nhắc gắn chết logic dễ gãy.
 
+## Thư viện agent khởi đầu
+
+Thư mục [`code/agents`](../code/agents) có bốn agent mẫu. Chép chúng vào `.claude/agents/` của dự án (hoặc
+`~/.claude/agents/` để dùng ở mọi dự án; định dạng file ở [tài liệu subagent](https://code.claude.com/docs/en/sub-agents)):
+
+| Agent | Công cụ | Model | Vì sao như vậy |
+|---|---|---|---|
+| `reviewer` | `Read, Grep, Glob` | `sonnet` | Chỉ đọc: người review không sửa code; không có `Bash` nên không chạy được gì |
+| `test-runner` | `Read, Grep, Glob, Bash` | `haiku` | Việc lặp lại, cần nhanh và rẻ; `maxTurns: 15` để không chạy mãi; chỉ báo cáo, không sửa |
+| `doc-writer` | `Read, Grep, Glob, Edit, Write` | `sonnet` | Được sửa file, nhưng prompt giới hạn ở tài liệu và docstring |
+| `researcher` | `Read, Grep, Glob, WebFetch, WebSearch` | `sonnet` | Đọc web, không sửa gì; mỗi khẳng định phải có nguồn |
+
+Ba điều đáng học từ bốn file này:
+
+- **`description` là câu lệnh điều phối.** Claude quyết định giao việc dựa trên đúng dòng này, nên nó nói rõ *làm gì*
+  và *khi nào dùng* ("Use after code changes, before a commit").
+- **Quyền là của file, không phải của lời hứa.** `reviewer` được dặn "không sửa file", nhưng điều thật sự ngăn nó sửa là
+  danh sách `tools` không có `Edit`, `Write`, `Bash` ([chương 7](07-guardrails-and-security.md)).
+- **Chọn model theo việc.** Chạy test là việc của máy nhỏ; review và viết cần máy lớn hơn
+  ([chương 10](10-cost-control.md)).
+
+**Đã kiểm tra.** Test [`code/tests/test_agents_and_skills.py`](../code/tests/test_agents_and_skills.py) đọc frontmatter
+của từng file: tên khớp tên file, không có dấu `:`, mô tả đủ dài, công cụ thuộc danh sách đã biết, agent chỉ đọc không có
+công cụ ghi. Khi viết sách, bốn file được chép vào một dự án trống và Claude Code 2.1.346 liệt kê cả bốn
+(`doc-writer`, `researcher`, `reviewer`, `test-runner`) bên cạnh các agent có sẵn.
+
+**Quản lý như code.** Định nghĩa agent là file văn bản: để nó trong repo, review thay đổi qua pull request như mọi
+thay đổi khác, và chạy test frontmatter trong CI. Một dòng đổi `tools` là một thay đổi quyền, cần người duyệt
+([chương 14](14-human-in-the-loop-and-governance.md)).
+
 ## Lỗi thường gặp
 
 - **`description` mơ hồ**, khiến agent cha không bao giờ giao việc, hoặc giao mọi việc.
@@ -145,5 +175,3 @@ khuyên viết prompt ở "độ cao vừa phải": đủ cụ thể để dẫn
 - **Luật chỉ nằm trong prompt** cho những việc tuyệt đối không được xảy ra.
 
 ## Cần viết
-- Một thư viện nhỏ agent khởi đầu (reviewer, test-runner, doc-writer, researcher) với danh sách công cụ đã test.
-- Cách định nghĩa agent được quản lý phiên bản và review như code (chương 14).

@@ -71,6 +71,51 @@ Những điều tài liệu nhấn mạnh:
 - Tool search bật mặc định cho công cụ SDK MCP: model thấy tên và nạp schema đầy đủ khi cần, giúp ngữ cảnh nhỏ gọn khi
   có nhiều công cụ.
 
+## Một MCP server độc lập (stdio)
+
+MCP server là một chương trình riêng nói chuyện với client qua giao thức MCP. Với kiểu **stdio**, client tự khởi động
+server như một tiến trình con và trao đổi qua stdin/stdout; không có cổng mạng nào được mở.
+[`code/mcp_server/watchtower_mcp.py`](../code/mcp_server/watchtower_mcp.py) đưa dashboard ở
+[chương 16](16-practice-project-ai-orchestration.md) thành hai tool chỉ đọc, viết bằng [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk):
+
+```python
+from mcp.server import MCPServer
+
+mcp = MCPServer("watchtower")
+
+@mcp.tool()
+def sessions(limit: int = 10) -> list[dict]:
+    """Agent sessions seen by the observer hook, most recent first: state (running, waiting, idle, ended), ..."""
+    ...
+
+if __name__ == "__main__":
+    mcp.run()          # stdio
+```
+
+Kiểu dữ liệu của tham số (`limit: int`) chính là schema; docstring chính là mô tả mà model đọc để quyết định khi nào
+gọi tool. Cùng một server dùng được ở mọi nơi nói MCP:
+
+```bash
+# Claude Code
+claude mcp add watchtower -- python3 /path/to/code/mcp_server/watchtower_mcp.py
+```
+
+```python
+# Claude Agent SDK
+options = ClaudeAgentOptions(
+    mcp_servers={"watchtower": {"command": "python3", "args": ["/path/to/code/mcp_server/watchtower_mcp.py"]}},
+    allowed_tools=["mcp__watchtower__sessions", "mcp__watchtower__token_usage"],
+)
+```
+
+Tên tool phía Claude có dạng `mcp__<server>__<tool>`; cho phép từng tool theo tên thay vì cả server là quyền tối
+thiểu ([chương 7](07-guardrails-and-security.md)).
+
+**Đã kiểm tra.** Test [`code/tests/test_mcp_server.py`](../code/tests/test_mcp_server.py) khởi động server qua stdio
+bằng client của cùng SDK (mcp 2.3.0), liệt kê tool và gọi cả hai. Khi viết sách, server được nạp vào Claude Code
+2.1.346 bằng `--mcp-config` (trạng thái `connected`); với câu hỏi "Session nào đang chờ tôi?", Claude gọi
+`mcp__watchtower__sessions` và trả lời đúng session đang ở trạng thái chờ trong dữ liệu mẫu.
+
 ## Viết công cụ để model dùng tốt
 
 Theo bài [Writing effective tools for agents](https://www.anthropic.com/engineering/writing-tools-for-agents) của
@@ -132,5 +177,4 @@ Mỗi công cụ thêm vào là thêm ngữ cảnh, thêm lựa chọn cho model
   (chương 7).
 
 ## Cần viết
-- Một ví dụ MCP server độc lập (stdio) có test, và cùng server đó dùng từ Claude Code và SDK.
 - Tool search với bộ công cụ lớn: đo ngữ cảnh trước và sau.
