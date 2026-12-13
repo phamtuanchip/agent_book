@@ -317,4 +317,3 @@ Mở ngày 2026-12-13.
 
 ## Cần viết
 - Số đo một tuần dùng thật (ẩn danh): số session, tỉ lệ chờ quyền, tỉ lệ cache hit.
-- Bản tiếng Anh của chương này trong `en/`.

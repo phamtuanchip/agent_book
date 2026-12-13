@@ -21,7 +21,7 @@ complete (a chapter or a lab at a time, never half a table).
 | Status | Chapters |
 |---|---|
 | Draft (full text, examples, pitfalls; each keeps a short "To write" list) | all: 0-20, A, B |
-| Vietnamese only so far (English edition lags) | 15 case study, 16 practice project, 20 ecosystem map, and every section added on 2026-12-13 (see "Measured in this session") |
+| Vietnamese only so far (English edition lags) | the sections added on 2026-12-13 in chapters 0-2, 4-7, 10-14, 19 (chapters 15, 16, 20 are translated in full) |
 
 ## The backbone: the car map (Chapter 0)
 Every chapter opens with an "In the car" box. Keep the mapping consistent:
@@ -62,7 +62,7 @@ with `--append-system-prompt` and says so.
 ## Suggested next steps (in order)
 1. With an API key: run `manual_loop.py`, `tool_runner_loop.py`, `ManagedAgentsRunner` and the SQLite memory tool, and
    fill the open rows in ch 1, 2, 18 and 20.
-2. Translate into `en/`: chapters 15, 16, 20 and the sections added on 2026-12-13 in chapters 1, 2, 4-7, 10-14, 19.
+2. Translate into `en/` the sections added on 2026-12-13 in chapters 1, 2, 4-7, 10-14, 19.
 3. Chapter 19 exercise 4 (container per job, egress proxy holding the secrets) with a test.
 4. Re-run ch 6 where tool search is active (look for a `ToolSearch` call) to get the "after" column.
 5. Re-check chapter 17 (items listed below) and the beta features named in chapters 2, 9, 13, 18, 20 each quarter.

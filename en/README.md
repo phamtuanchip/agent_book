@@ -48,9 +48,10 @@ independent one is a **multi-brand dealer**. [Chapter 0](chapters/00-start-here-
 | 18 | [Designing an independent agent platform](chapters/18-agent-platform-architecture.md) | Draft |
 | 19 | [Build it: a minimal agent platform on the Claude Agent SDK](chapters/19-build-a-minimal-platform.md) | Draft |
 | | **Part IV. Practice and the wider market** | |
-| 15 | [Case study: a web admin console built by agents](chapters/15-case-study-admin-console.md) | Outline |
-| 16 | [Practice project: ai-orchestration, an agent dashboard you build yourself](chapters/16-practice-project-ai-orchestration.md) | Outline |
+| 15 | [Case study: a web admin console built by agents](chapters/15-case-study-admin-console.md) | Draft |
+| 16 | [Practice project: ai-orchestration, an agent dashboard you build yourself](chapters/16-practice-project-ai-orchestration.md) | Draft |
 | 17 | [Comparing agent ecosystems: Claude, OpenAI, GitHub Copilot, Google](chapters/17-ecosystem-comparison.md) | Draft |
+| 20 | [The Claude ecosystem map: from the engine to the car in the showroom](chapters/20-claude-ecosystem-map.md) | Draft |
 | A | [Glossary (English / Vietnamese / car)](chapters/appendix-a-glossary.md) | Draft |
 | B | [Sources and further reading](chapters/appendix-b-sources.md) | Draft |
 
