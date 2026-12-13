@@ -79,6 +79,39 @@ Hãy tự làm khi:
 
 Trong chiếc xe: không ai cử một xe thứ hai đi lấy đồ trong cốp xe của chính mình.
 
+## Đo thật: một agent hay trưởng nhóm + 3 worker
+
+Ví von: chở ba món hàng nhỏ trong cùng một khu phố. Một xe đi một vòng là xong; gọi thêm ba xe thì mỗi xe vẫn phải nổ
+máy, khởi hành và báo cáo về, nên tổng tiền xăng cao hơn và còn chờ nhau ở điểm hẹn.
+
+Thí nghiệm (2026-12-13, Claude Code CLI, model `haiku` cho cả trưởng nhóm lẫn subagent): ba file Python nhỏ, mỗi file
+cài sẵn một lỗi "code không làm đúng docstring" (chia cho 10 thay vì 100; so sánh token bằng `==` dù docstring hứa
+constant-time; số ngày có thể âm). Cùng một yêu cầu review, hai cách:
+
+- **Một agent**, chỉ có `Read`.
+- **Trưởng nhóm** có `Read` và `Agent`, được dặn mở một subagent cho mỗi file, chạy song song, rồi gộp kết quả. Bản ghi
+  `stream-json` xác nhận đúng 3 lần gọi công cụ `Agent` mỗi lần chạy.
+
+| Lần | Cách | Thời gian | Lượt (agent chính) | Chi phí | Lỗi tìm được |
+|---|---|---|---|---|---|
+| 1 | Một agent | 11 s | 4 | $0,0012 | 3/3 |
+| 2 | Một agent | 9 s | 4 | $0,0008 | 3/3 |
+| 1 | Trưởng nhóm + 3 | 18 s | 4 | $0,0043 | 3/3 |
+| 2 | Trưởng nhóm + 3 | 15 s | 4 | $0,0030 | 3/3 |
+
+Đọc bảng:
+
+- Với việc nhỏ, nhóm **đắt hơn 3 đến 5 lần** và **chậm hơn** (dù chạy song song), còn chất lượng **như nhau**. Mỗi
+  subagent trả tiền cho system prompt và định nghĩa công cụ của riêng nó, và trưởng nhóm phải chờ người chậm nhất rồi
+  gộp lại.
+- Một chi tiết đáng chú ý ở lần 2: trưởng nhóm viết "các subagent báo cáo những điều này; tôi không tự đọc lại code nên
+  số dòng chưa được kiểm". Đó là cái giá thật của giao việc: agent cha **chỉ thấy bản tóm tắt** của con. Hãy yêu cầu
+  agent cha kiểm lại những gì quan trọng (mục "Cách viết bản giao việc").
+- Nhóm agent có lời khi mỗi phần **lớn** (đọc nhiều file, ngữ cảnh riêng giúp agent chính không bị ngập) hoặc khi các phần
+  thực sự chạy lâu song song. Ba file 10 dòng không phải trường hợp đó; đây chính là mục "Khi nào KHÔNG nên giao việc"
+  được đo bằng tiền.
+- Hai lần mỗi cách là quá ít để tin con số; nó cho thấy hướng. Hãy đo lại trên việc thật của bạn, với kích thước thật.
+
 ## Cách viết bản giao việc
 
 Một subagent mới chỉ biết những gì bạn viết. Bản giao việc tốt có năm phần:
@@ -120,4 +153,4 @@ Hai cái bẫy:
   ([hosting](https://code.claude.com/docs/en/agent-sdk/hosting)).
 
 ## Cần viết
-- Một so sánh có đo đạc: một agent so với trưởng nhóm + 3 worker trên cùng một việc (chất lượng, thời gian, token).
+- Cùng phép đo trên một việc lớn (ví dụ review 12 service), nơi ngữ cảnh riêng của mỗi worker thật sự có lợi.

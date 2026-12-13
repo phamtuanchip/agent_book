@@ -100,6 +100,45 @@ làm mất hiệu lực mọi thứ sau nó. Quy tắc thực tế
 
 Claude Code và Agent SDK tự động cache system prompt, định nghĩa công cụ và CLAUDE.md.
 
+## Đo thật: CLAUDE.md phình to và CLAUDE.md gọn
+
+Ví von: chở thêm một thùng sách hướng dẫn cũ trong cốp. Xe vẫn chạy tới nơi, nhưng tốn xăng hơn ở **mọi** đoạn đường,
+vì thùng sách nằm trong xe suốt chuyến.
+
+Thí nghiệm (2026-12-13, Claude Code CLI, model `haiku`, công cụ `Read`, `Edit`, `Bash`): một repo nhỏ, việc là "thêm
+`slugify()` để test chạy qua". Hai bản quy tắc:
+
+- **Gọn**: 3 dòng, 185 ký tự (Python 3.12, docstring cho mọi hàm public, không sửa test).
+- **Phình to**: cùng 3 dòng đó **cộng** 210 dòng ghi chú về deploy, billing, frontend cũ... (≈ 45.000 ký tự), không dòng
+  nào liên quan tới việc này. Đây là hình dạng thường gặp của một CLAUDE.md sống lâu mà không ai dọn.
+
+| Lần | Bản | Lượt | Token đầu vào (gồm cache) | Chi phí | Test qua | Có docstring |
+|---|---|---|---|---|---|---|
+| 1 | Gọn | 7 | 31.702 | $0,0029 | Có | Có |
+| 1 | Phình to | 6 | 91.676 | $0,0056 | Có | Có |
+| 2 | Gọn | 4 | 22.982 | $0,0011 | Có | Có |
+| 2 | Phình to | 6 | 90.659 | $0,0022 | Có | Có |
+| 3 | Gọn | 6 | 31.139 | $0,0014 | Có | Có |
+| 3 | Phình to | 5 | 91.919 | $0,0022 | Có | Có |
+
+Đọc bảng:
+
+- Token đầu vào gấp khoảng **3 lần**: phần ghi chú thừa được gửi lại ở **mỗi lượt**, không phải một lần.
+- Chi phí chỉ gấp khoảng **2 lần**, nhờ prompt caching (phần đầu ổn định được đọc từ cache với giá rẻ, xem mục trên). Cache
+  làm thùng sách nhẹ đi, không làm nó biến mất.
+- Chất lượng **không đổi** ở việc nhỏ này: cả hai bản đều làm test qua và đều theo quy tắc docstring. Phép đo này không
+  cho thấy ghi chú thừa làm model "quên" quy tắc; với một việc dài, nhiều quy tắc mâu thuẫn, điều đó có thể khác, và bạn
+  cần đo trên việc của mình.
+- Ba lần mỗi bản, một model, một việc: đủ để thấy hướng, không đủ để lấy con số làm chuẩn.
+
+Ghi chú về cách đo: trong môi trường cloud nơi viết sách, Claude Code ở chế độ `-p` không tự nạp `CLAUDE.md` của thư mục
+(model trả lời "không có CLAUDE.md"). Vì vậy nội dung quy tắc được đưa vào bằng `--append-system-prompt "$(cat FILE)"`,
+cùng chỗ trong ngữ cảnh, cùng việc trả tiền mỗi lượt. Trên máy của bạn, hãy kiểm tra trước bằng một câu hỏi như "trích
+dòng cuối cùng của CLAUDE.md": **đừng giả định file quy tắc đã được nạp**, hãy hỏi agent.
+
+Cách sửa: giữ CLAUDE.md ngắn (những gì sai thì hỏng việc), chuyển hướng dẫn theo chủ đề sang skill (chỉ nạp khi cần,
+mục "Hộp đồ nghề"), và đặt quy tắc riêng của một thư mục con vào CLAUDE.md của thư mục đó.
+
 ## Ngân sách ngữ cảnh cho một agent
 
 Trước khi đưa một agent vào dùng, hãy viết ra ngân sách của nó, như một kế hoạch nhiên liệu:
@@ -153,4 +192,4 @@ phần đáng tin nhất. Test của script nằm trong
 - **Thứ làm vỡ cache**: dấu thời gian trong system prompt, danh sách công cụ bị xáo trộn.
 
 ## Cần viết
-- Một phép đo trước/sau: cùng một việc với CLAUDE.md phình to và CLAUDE.md đã cắt gọn (token, chất lượng).
+- Cùng phép đo trên một việc dài (nhiều file, nhiều quy tắc), để xem ghi chú thừa có làm giảm việc tuân thủ quy tắc không.
