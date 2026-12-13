@@ -14,7 +14,8 @@ import sys
 import time
 from pathlib import Path
 
-KEEP = ("session_id", "hook_event_name", "agent_id", "agent_type", "tool_name", "cwd")
+# Ids and names only: never prompts, tool inputs or messages, so the log holds nothing sensitive.
+KEEP = ("session_id", "hook_event_name", "agent_id", "agent_type", "tool_name", "notification_type", "cwd")
 
 
 def main() -> int:

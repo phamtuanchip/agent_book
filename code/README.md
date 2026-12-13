@@ -10,7 +10,17 @@ Every sample here runs, and every module has tests that run offline (no API key,
 | `hooks/guard_bash.py` | 7, 8 | A PreToolUse hook that blocks a few dangerous shell commands (exit code 2) |
 | `hooks/settings.example.json` | 8 | How to register both hooks in `.claude/settings.json` |
 | `garage/` | 18, 19 | A minimal, vendor-independent agent platform: catalogue, dispatcher, policy, ledger, runners |
+| `watchtower/` | 9, 10, 16 | Read-only dashboard: token usage from transcripts, Live Map of sessions and subagents from hook events, a local web page |
 | `tests/` | all | `python -m unittest discover -s code/tests` |
+
+## The dashboard (Chapter 16)
+
+```bash
+cd code
+python -m watchtower usage      # tokens per session and subagent, from ~/.claude/projects
+python -m watchtower map        # sessions and subagents now, from the observe.py event log
+python -m watchtower serve      # http://127.0.0.1:8765, refreshes every 3 s, read-only
+```
 
 ## Setup
 
