@@ -71,6 +71,34 @@ Những điều tài liệu nhấn mạnh:
 - Tool search bật mặc định cho công cụ SDK MCP: model thấy tên và nạp schema đầy đủ khi cần, giúp ngữ cảnh nhỏ gọn khi
   có nhiều công cụ.
 
+### Đo thật: 60 công cụ trong ngữ cảnh
+
+Ví von: một bảng điều khiển có 60 nút, mỗi nút kèm một trang hướng dẫn. Tài xế chỉ cần một nút, nhưng mỗi lần liếc
+xuống bảng lại phải đọc lướt cả 60 trang.
+
+[`code/examples/tool_search_ab.py`](../code/examples/tool_search_ab.py) tạo một SDK MCP server có 60 công cụ (10 lĩnh
+vực × 6 hành động, mỗi công cụ một mô tả và schema 6 trường). Câu hỏi chỉ cần `get_shipping`. Chạy ngày 2026-12-13,
+model `haiku`:
+
+| Cấu hình | Gọi `ToolSearch`? | Lượt | Token đầu vào (gồm cache) | Chi phí |
+|---|---|---|---|---|
+| Chỉ 6 công cụ của lĩnh vực shipping | Không | 2 | 6.168 | $0,0002 |
+| 60 công cụ, `ENABLE_TOOL_SEARCH=true` | **Không** | 2 | 39.998 | $0,0006 |
+| 60 công cụ, `ENABLE_TOOL_SEARCH=false` | Không | 2 | 39.762 | $0,0006 |
+
+Đọc bảng:
+
+- **54 công cụ thừa tốn khoảng 17.000 token mỗi lượt**, gửi lại ở mọi lượt, dù không được dùng. Chạy lại với `sonnet`
+  cho cùng hình dạng (39.882 và 39.696 token).
+- Tool search **không bật** trong môi trường viết sách: không có lần gọi `ToolSearch` nào và số token như nhau ở cả hai
+  cấu hình. Tài liệu nói tool search mặc định bật, nhưng có ngoại lệ (một số model, một số kênh như Microsoft Foundry
+  trên Azure, gateway từ chối, cấu hình HIPAA, `CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS`)
+  ([tool search](https://code.claude.com/docs/en/agent-sdk/tool-search)). Vì vậy phần "sau khi bật tool search" **chưa
+  đo được**; script in cột "ToolSearch call" để bạn biết ngay nó có hoạt động trong hệ thống của bạn không.
+- Bài học thực dụng, đúng dù tool search có bật hay không: **đừng cắm cả 60 công cụ cho một agent chỉ cần 6**. Danh mục
+  agent (chương 19) nên cho mỗi agent đúng bộ công cụ của việc nó làm; đó là cách chắc chắn nhất để giữ cabin gọn. Tool
+  search là lưới an toàn cho trường hợp bộ công cụ lớn thật sự cần thiết.
+
 ## Một MCP server độc lập (stdio)
 
 MCP server là một chương trình riêng nói chuyện với client qua giao thức MCP. Với kiểu **stdio**, client tự khởi động
@@ -177,4 +205,4 @@ Mỗi công cụ thêm vào là thêm ngữ cảnh, thêm lựa chọn cho model
   (chương 7).
 
 ## Cần viết
-- Tool search với bộ công cụ lớn: đo ngữ cảnh trước và sau.
+- Đo lại bảng trên ở một môi trường có tool search hoạt động (thấy lần gọi `ToolSearch`), để có cột "sau".

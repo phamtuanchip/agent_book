@@ -17,6 +17,7 @@ Every sample here runs, and every module has tests that run offline (no API key,
 | `agents/` | 3 | Four starter subagents (reviewer, test-runner, doc-writer, researcher) for `.claude/agents/` |
 | `skills/release-notes/` | 5 | A skill with a bundled script (`${CLAUDE_SKILL_DIR}`) that groups commits since the last tag |
 | `mcp_server/` | 6 | A read-only stdio MCP server over the watchtower (needs `pip install mcp`) |
+| `examples/tool_search_ab.py` | 6 | 60 SDK MCP tools vs 6: input tokens per run, with and without tool search |
 | `examples/judge.py` | 12 | A model judge with a rubric that fails closed, plus calibration (accuracy, Cohen's kappa) against labelled items |
 | `examples/cost_ab.py` | 10 | Measures "read less": the same question on a full CI log vs an excerpt, via the `claude` CLI |
 | `examples/resume_elsewhere.py` | 11 | Continues a session under a second config dir from the SQLite SessionStore (another "machine") |

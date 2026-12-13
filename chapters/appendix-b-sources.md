@@ -52,6 +52,7 @@ bằng tiếng Anh.
 - Introducing the Model Context Protocol: https://www.anthropic.com/news/model-context-protocol
 - Đặc tả MCP: https://modelcontextprotocol.io/specification/2025-06-18
 - Plugin: https://code.claude.com/docs/en/plugins/overview
+- Agent SDK, tool search (`ENABLE_TOOL_SEARCH`, các ngoại lệ): https://code.claude.com/docs/en/agent-sdk/tool-search
 
 ## An toàn, hook, quan sát (chương 7-9)
 
