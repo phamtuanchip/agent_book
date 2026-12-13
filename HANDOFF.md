@@ -1,6 +1,12 @@
 # Handoff: Claude Agent Development book
 
-Snapshot of 2026-12-12 (second session), for whoever continues writing.
+Snapshot of 2026-12-13 (third session), for whoever continues writing.
+
+## Branch rule: write on `main`
+From 2026-12-13 all work is committed and pushed directly to `main`, as the repo owner decided. Do not open feature
+branches or pull requests unless the owner asks for one. Every push to `main` republishes the site, so before each
+push: run the tests, the private-data grep and the link check (see "Publishing rules"), and keep each commit small and
+complete (a chapter or a lab at a time, never half a table).
 
 ## Where things are
 - Repo: https://github.com/phamtuanchip/agent_book (public, branch `main`).
@@ -14,7 +20,7 @@ Snapshot of 2026-12-12 (second session), for whoever continues writing.
 ## Chapter status
 | Status | Chapters |
 |---|---|
-| Draft (full text, examples, pitfalls; each keeps a short "To write" list) | 0 car map, 1-14, 17, 18 platform architecture, 19 build a platform, A glossary, B sources |
+| Draft (full text, examples, pitfalls; each keeps a short "To write" list) | 0 car map, 1-14, 17, 18 platform architecture, 19 build a platform, 20 Claude ecosystem map (Vietnamese only so far), A glossary, B sources |
 | Outline | 15 case study (admin console), 16 practice project (ai-orchestration labs) |
 
 ## The backbone: the car map (Chapter 0)
@@ -30,6 +36,10 @@ platform (Chapters 18-19).
 - `code/examples`: manual loop (ch 1), first SDK agent (ch 2), mini eval harness (ch 12).
 - `code/hooks`: observer and PreToolUse guard for Claude Code, with `settings.example.json` (ch 7-8).
 - `code/garage`: minimal vendor-independent platform: contracts, catalogue, policy, ledger, dispatcher, runners (ch 19).
+- `code/watchtower`: read-only dashboard for Chapter 16: token usage from transcripts, Live Map from hook events,
+  local web page (`python -m watchtower usage|map|serve`).
+- `assets/reference/`: a third-party infographic used only as a checklist in Chapter 20, credited to its author;
+  never cite it as a source.
 - Tests: `python -m unittest discover -s code/tests` (offline; SDK-dependent tests skip without the SDKs). Checked with
   `anthropic` 2.20.0 and `claude-agent-sdk` 0.2.193. No live API run was made in this session (no key): run
   `python code/examples/sdk_first_agent.py` and `python -m garage run` once with a key before publishing widely.
@@ -43,7 +53,7 @@ platform (Chapters 18-19).
    2000 / 2500, generous spacing; readers zoom). Keep them in step with chapters 0 and 18 (both editions).
 3. Chapter 19 exercises 1-3 (workdir preparation, timeout, HTTP gateway) with tests; then a `ManagedAgentsRunner`
    copied from the official Managed Agents quickstart (never guess the API names).
-4. Chapter 16 labs 1-3 starter code (Lab 1 can start from `code/hooks/observe.py`).
+4. Rewrite Chapter 16 around `code/watchtower` (labs 1-3 now have code and tests); translate Chapter 20 into `en/`.
 5. Re-check chapter 17 (items listed below) and the beta features named in chapters 2, 9, 13, 18.
 6. Chapter 15 after the admin console ships, kept generic.
 7. Keep `en/` in step with `chapters/` (Vietnamese is written first). Optional: a sidebar navigation theme.
