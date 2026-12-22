@@ -85,3 +85,9 @@ Chương 18 và 19 giữ nguyên số để liên kết không bị đổi; hãy
 - Ngôn ngữ: **tiếng Việt trước**. Giữ thuật ngữ tiếng Anh khi đó là tên trong sản phẩm hoặc code (agent, hook, tool,
   harness, MCP…), kèm giải thích tiếng Việt ở lần đầu xuất hiện và trong phụ lục A. Bản tiếng Anh trong `en/` cập nhật
   theo sau.
+
+## Giấy phép (License)
+
+Phần văn bản, hình minh họa và mã ví dụ do Pham Tuan sở hữu trong dự án này được cấp theo [MIT License](LICENSE). Giấy phép này **không** cấp quyền đối với tài liệu của bên thứ ba, thương hiệu, hình hoặc trích đoạn tài liệu/mã của bên thứ ba; các phần này vẫn tuân theo giấy phép và quyền của chủ sở hữu tương ứng. Cụ thể, hình tham chiếu `assets/reference/claude-ecosystem-infographic.gif` được ghi công cho Rakesh Gohel (@rakeshgohel01), và không thuộc MIT của dự án. Các đoạn minh họa dựa trên tài liệu chính thức phải tôn trọng điều khoản của nguồn. Xem [Phụ lục B](chapters/appendix-b-sources.md) để truy nguồn và kiểm tra quyền sử dụng riêng.
+
+Original material owned by Pham Tuan is MIT-licensed. Third-party material, trademarks, referenced or adapted documentation/code, and the credited Rakesh Gohel infographic are excluded; their respective rights and license terms remain in effect.
